@@ -1,0 +1,10 @@
+{
+  "appName": "Chat-now",
+  "platform": "windows",
+  "versionName": "0.2.1",
+  "buildNumber": 21,
+  "downloadUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.1.exe",
+  "installerUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.1.exe",
+  "portableUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.1.exe",
+  "releaseNotes": "0.2.1：修复聊天窗口默认停在第一条消息的问题；图片消息支持查看、另存为和复制；附件下载显示进度并降低超时概率；新增只对自己可见的好友备注；顶部菜单中文化；优化头像和昵称编辑；更换无黑边图标。"
+}

@@ -1,0 +1,21 @@
+Chat-now Windows 安装包说明
+
+当前版本：0.2.1（Build 21）
+
+生成后的安装包：
+Chat-now-Setup-0.2.1.exe
+
+安装包行为：
+1. 双击运行后可选择安装位置。
+2. 安装内容等同于把完整 Windows Release 文件夹解压到所选目录。
+3. 如果电脑上已经安装过 Chat-now，安装器会优先使用上次安装目录。
+4. 如果旧版正在运行，安装器会提示关闭后再覆盖安装。
+5. 安装完成后会在当前用户桌面生成 Chat-now 快捷方式。
+6. 安装完成后会在安装目录生成 Chat-now-Uninstall.exe。
+7. Windows“应用和功能”中会出现 Chat-now 卸载入口。
+8. 卸载的第一步会自动结束所有正在运行的 Chat-now.exe 后台进程。
+9. 卸载时可以选择只删除软件并保留用户信息，或彻底清除用户信息、登录状态和聊天缓存。
+10. 安装记录保存在当前用户注册表：HKCU\Software\Chat-now。
+
+注意：
+Flutter Windows 应用不能只复制单独 exe 文件，必须保留 exe、flutter_windows.dll、data 文件夹和其他 dll。
