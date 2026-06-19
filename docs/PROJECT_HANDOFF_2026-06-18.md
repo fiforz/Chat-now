@@ -24,24 +24,22 @@ D:\Documents\即时通讯软件
 当前客户端版本：
 
 ```text
-versionName: 0.2.1
-buildNumber: 21
-pubspec: 0.2.1+21
+versionName: 0.2.3
+buildNumber: 28
+pubspec: 0.2.3+28
 ```
 
 当前线上下载：
 
 ```text
-https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.1.exe
+https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.3.exe
 ```
 
-重要阻塞状态：
+上一轮阻塞状态：
 
 ```text
-0.2.1 后端已部署，官网 index.html / styles.css / latest.json 已上传。
-但 2026-06-18 晚上 SSH 22 端口握手持续超时，0.2.1 安装包未能上传成功。
-当前 /downloads/Chat-now-Setup-0.2.1.exe 可能返回官网 HTML fallback，而不是真 exe。
-恢复 SSH 后第一优先级：运行 D:\Documents\Chat-now\deploy\publish-0.2.1.ps1 补传安装包并验证 HEAD 大小为 13032960。
+0.2.1 发布时 SSH 曾短暂不可用，导致安装包未上传成功。
+该问题已在 0.2.2 发布时修复。官网当前安装包为 Chat-now-Setup-0.2.3.exe。
 ```
 
 当前线上版本 JSON：
@@ -101,7 +99,14 @@ C:\Users\<用户名>\AppData\Roaming\Chat-now
 15. 聊天附件下载。
 16. 聊天附件服务器保留 7 天，过期后后台任务永久删除物理文件并标记记录。
 17. WebSocket 私聊通道。
-18. 健康检查：
+18. 注册账号必须绑定 QQ 号和手机号。
+19. 一个 QQ 号、一个手机号只能注册一个账号。
+20. 新注册账号默认头像使用 QQ 头像地址。
+21. 登录页找回密码：校验用户名、昵称、绑定 QQ 号、绑定手机号后设置新密码。
+22. 客户端内修改密码：同样校验用户名、昵称、绑定 QQ 号和绑定手机号。
+23. 删除指定会话：服务端硬删除会话、消息和不再被引用的附件文件。
+24. 删除好友：双向删除好友关系、清理双方好友申请记录，并硬删除两人直接会话。
+25. 健康检查：
 
 ```text
 https://fiforz.duckdns.org/fif-im/health
@@ -190,8 +195,8 @@ D:\Documents\Chat-now\client_flutter\lib\src\windows_file_picker.dart
 31. 新版本差距大于 5 个 build 时强制更新。
 32. 新版本差距不超过 5 个 build 时提示可选更新。
 33. `Profile/个人` 页面新增“关于”信息。
-34. “关于”显示软件名、当前版本号、构建号、线上服务地址。
-35. “关于”中提供“检查更新”按钮。
+34. “关于”显示软件名、当前版本号、构建号和 GitHub 仓库链接。
+35. “关于”中点击“当前版本”触发检查更新。
 36. 个人页上传头像。
 37. 新头像上传后服务器覆盖旧头像文件。
 38. 聊天页发送图片。
@@ -200,6 +205,13 @@ D:\Documents\Chat-now\client_flutter\lib\src\windows_file_picker.dart
 41. 聊天文件显示文件卡片并可点击打开。
 42. 聊天附件自动缓存到安装目录下 `Chat-now-cache\attachments`。
 43. 收到别人发来的附件消息后自动下载缓存。
+44. 注册必须填写 QQ 号和手机号，默认头像使用 QQ 头像。
+45. 登录页提供找回密码。
+46. 个人页提供修改密码。
+47. 聊天页右上角可删除与指定人的云端聊天记录。
+48. 好友列表可删除好友，并同步清理双方好友关系和两人云端聊天记录。
+49. 发送消息入队后输入框立即恢复焦点，可继续输入下一条。
+50. 剪贴板粘贴支持图片、FileDropList 文件和文本路径文件。
 
 ### 3.3 客户端服务器配置
 
@@ -266,7 +278,7 @@ D:\Documents\Chat-now\client_flutter\installer\安装包说明.txt
 当前安装包：
 
 ```text
-D:\Documents\Chat-now\client_flutter\installer\dist\Chat-now-Setup-0.2.1.exe
+D:\Documents\Chat-now\client_flutter\installer\dist\Chat-now-Setup-0.2.3.exe
 ```
 
 Release 目录：
@@ -331,8 +343,9 @@ D:\Documents\Chat-now\web
 3. `latest.json` 版本信息。
 4. 官网注册表单。
 5. 官网登录表单。
-6. 静态服务链接。
-7. 不再提供 zip 压缩包入口。
+6. GitHub 仓库入口。
+7. 健康检查和接口文档入口。
+8. 不再提供 zip 压缩包入口。
 
 关键文件：
 
@@ -341,13 +354,13 @@ D:\Documents\Chat-now\web\index.html
 D:\Documents\Chat-now\web\assets\styles.css
 D:\Documents\Chat-now\web\assets\hero-chat.png
 D:\Documents\Chat-now\web\downloads\latest.json
-D:\Documents\Chat-now\web\downloads\Chat-now-Setup-0.2.1.exe
+D:\Documents\Chat-now\web\downloads\Chat-now-Setup-0.2.3.exe
 ```
 
 线上下载目录当前只应包含：
 
 ```text
-/opt/fif-im/web/downloads/Chat-now-Setup-0.2.1.exe
+/opt/fif-im/web/downloads/Chat-now-Setup-0.2.3.exe
 /opt/fif-im/web/downloads/latest.json
 ```
 
@@ -530,7 +543,7 @@ D:\Documents\Chat-now\client_flutter
 │  ├─ ChatNowInstaller.cs
 │  ├─ 安装包说明.txt
 │  ├─ build\payload.zip
-│  └─ dist\Chat-now-Setup-0.2.1.exe
+│  └─ dist\Chat-now-Setup-0.2.3.exe
 ├─ build\windows\x64\runner\Release
 │  ├─ Chat-now.exe
 │  ├─ Chat-now-Uninstall.exe
@@ -596,7 +609,7 @@ D:\Documents\Chat-now\web
 │  ├─ styles.css
 │  └─ hero-chat.png
 └─ downloads
-   ├─ Chat-now-Setup-0.2.1.exe
+   ├─ Chat-now-Setup-0.2.3.exe
    └─ latest.json
 ```
 
@@ -670,14 +683,14 @@ hostname: fif
 │  ├─ styles.css
 │  └─ hero-chat.png
 └─ downloads
-   ├─ Chat-now-Setup-0.2.1.exe
+   ├─ Chat-now-Setup-0.2.3.exe
    └─ latest.json
 ```
 
 当前线上下载文件：
 
 ```text
-/opt/fif-im/web/downloads/Chat-now-Setup-0.2.1.exe
+/opt/fif-im/web/downloads/Chat-now-Setup-0.2.3.exe
 size: 13032960 bytes
 sha256: 8e11a70968a4e83fb54f0a21f0e36cdd70ccc1df13c03b9e53d14aaf0592d9e7
 ```
@@ -851,7 +864,7 @@ $uninstaller=Join-Path $release 'Chat-now-Uninstall.exe'
 $build=Join-Path $installer 'build'
 $dist=Join-Path $installer 'dist'
 $payload=Join-Path $build 'payload.zip'
-$out=Join-Path $dist 'Chat-now-Setup-0.2.1.exe'
+$out=Join-Path $dist 'Chat-now-Setup-0.2.2.exe'
 New-Item -ItemType Directory -Force -Path $build,$dist | Out-Null
 Remove-Item -LiteralPath $payload,$out -Force -ErrorAction SilentlyContinue
 Compress-Archive -Path (Join-Path $release '*') -DestinationPath $payload -CompressionLevel Optimal
@@ -884,7 +897,7 @@ GET  /fif-im/api/uploads/files/{file_id}
 ```text
 D:\Documents\Chat-now\web\index.html
 D:\Documents\Chat-now\web\downloads\latest.json
-D:\Documents\Chat-now\web\downloads\Chat-now-Setup-0.2.1.exe
+D:\Documents\Chat-now\web\downloads\Chat-now-Setup-0.2.2.exe
 ```
 
 上传前备份服务器：
@@ -892,7 +905,7 @@ D:\Documents\Chat-now\web\downloads\Chat-now-Setup-0.2.1.exe
 ```powershell
 $key='D:\Documents\Azure\fif002.pem'
 $server='fif@13.70.4.164'
-ssh -i $key -o StrictHostKeyChecking=no $server 'set -e; ts=$(date +%Y%m%d-%H%M%S); backup=/opt/fif-im/backups/web-next-$ts; mkdir -p $backup/downloads; cp /opt/fif-im/web/index.html $backup/index.html 2>/dev/null || true; cp /opt/fif-im/web/downloads/latest.json $backup/downloads/latest.json 2>/dev/null || true; cp /opt/fif-im/web/downloads/Chat-now-Setup-0.2.1.exe $backup/downloads/Chat-now-Setup-0.2.1.exe 2>/dev/null || true; echo $backup'
+ssh -i $key -o StrictHostKeyChecking=no $server 'set -e; ts=$(date +%Y%m%d-%H%M%S); backup=/opt/fif-im/backups/web-next-$ts; mkdir -p $backup/downloads; cp /opt/fif-im/web/index.html $backup/index.html 2>/dev/null || true; cp /opt/fif-im/web/downloads/latest.json $backup/downloads/latest.json 2>/dev/null || true; cp /opt/fif-im/web/downloads/Chat-now-Setup-0.2.2.exe $backup/downloads/Chat-now-Setup-0.2.2.exe 2>/dev/null || true; echo $backup'
 ```
 
 上传小文件：
@@ -905,22 +918,22 @@ scp -i $key -o StrictHostKeyChecking=no D:\Documents\Chat-now\web\downloads\late
 上传安装包必须走临时文件：
 
 ```powershell
-scp -C -i $key -o StrictHostKeyChecking=no D:\Documents\Chat-now\web\downloads\Chat-now-Setup-0.2.1.exe "${server}:/opt/fif-im/web/downloads/Chat-now-Setup-0.2.1.exe.tmp"
+scp -C -i $key -o StrictHostKeyChecking=no D:\Documents\Chat-now\web\downloads\Chat-now-Setup-0.2.2.exe "${server}:/opt/fif-im/web/downloads/Chat-now-Setup-0.2.2.exe.tmp"
 ```
 
 校验并替换：
 
 ```powershell
-Get-FileHash -LiteralPath D:\Documents\Chat-now\web\downloads\Chat-now-Setup-0.2.1.exe -Algorithm SHA256
-ssh -i $key -o StrictHostKeyChecking=no $server 'stat -c %s /opt/fif-im/web/downloads/Chat-now-Setup-0.2.1.exe.tmp; sha256sum /opt/fif-im/web/downloads/Chat-now-Setup-0.2.1.exe.tmp'
-ssh -i $key -o StrictHostKeyChecking=no $server 'mv /opt/fif-im/web/downloads/Chat-now-Setup-0.2.1.exe.tmp /opt/fif-im/web/downloads/Chat-now-Setup-0.2.1.exe; rm -f /opt/fif-im/web/downloads/Chat-now-Setup-0.2.0.exe /opt/fif-im/web/downloads/Chat-now-Setup-0.1.9.exe /opt/fif-im/web/downloads/Chat-now-Setup-0.1.8.exe /opt/fif-im/web/downloads/Chat-now-Setup-0.1.7.exe /opt/fif-im/web/downloads/Chat-now-windows-release.zip'
+Get-FileHash -LiteralPath D:\Documents\Chat-now\web\downloads\Chat-now-Setup-0.2.2.exe -Algorithm SHA256
+ssh -i $key -o StrictHostKeyChecking=no $server 'stat -c %s /opt/fif-im/web/downloads/Chat-now-Setup-0.2.2.exe.tmp; sha256sum /opt/fif-im/web/downloads/Chat-now-Setup-0.2.2.exe.tmp'
+ssh -i $key -o StrictHostKeyChecking=no $server 'mv /opt/fif-im/web/downloads/Chat-now-Setup-0.2.2.exe.tmp /opt/fif-im/web/downloads/Chat-now-Setup-0.2.2.exe; rm -f /opt/fif-im/web/downloads/Chat-now-Setup-0.2.1.exe /opt/fif-im/web/downloads/Chat-now-Setup-0.2.0.exe /opt/fif-im/web/downloads/Chat-now-Setup-0.1.9.exe /opt/fif-im/web/downloads/Chat-now-Setup-0.1.8.exe /opt/fif-im/web/downloads/Chat-now-Setup-0.1.7.exe /opt/fif-im/web/downloads/Chat-now-windows-release.zip'
 ```
 
 线上验证：
 
 ```powershell
 Invoke-RestMethod -Uri https://fiforz.duckdns.org/downloads/latest.json
-Invoke-WebRequest -Uri https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.1.exe -Method Head -UseBasicParsing
+Invoke-WebRequest -Uri https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.2.exe -Method Head -UseBasicParsing
 Invoke-RestMethod -Uri https://fiforz.duckdns.org/fif-im/health
 ```
 
@@ -1113,7 +1126,7 @@ python -m compileall backend/src/fif_im
 好友备注接口独立烟测通过
 ```
 
-阻塞：
+当时阻塞：
 
 ```text
 官网 index.html / styles.css / latest.json 已上传为 0.2.1。
@@ -1121,6 +1134,129 @@ python -m compileall backend/src/fif_im
 当前线上 0.2.1 下载 URL 可能返回 HTML fallback。
 恢复 SSH 后运行：
 D:\Documents\Chat-now\deploy\publish-0.2.1.ps1
+该阻塞已由 0.2.2 发布解决。
+```
+
+### 10.6 0.2.2 Build 22
+
+主要内容：
+
+1. 消息气泡显示发送时间。
+2. 自己发送的消息显示已发送、已送达、已读状态。
+3. 两分钟内发送的文字、图片、文件可在右键菜单撤回。
+4. 右键菜单新增转发，可转发文字、图片和文件给好友。
+5. 转发好友选择页支持搜索备注、昵称、用户名。
+6. 上传附件前按文件名检索服务器已有文件；命中后复用该附件并刷新 7 天过期时间。
+7. 输入框支持 Ctrl+V 或右键粘贴剪贴板图片/文件，先进入待发送区域，按回车发送。
+8. 发送过程中输入框保持焦点，并允许继续输入下一条。
+9. “关于”中去掉检查更新按钮，点击当前版本检查更新；连接失败时自动重试且不弹失败提示。
+10. “关于”中移除线上服务条目，改为 GitHub 仓库链接。
+11. 安装器选择普通目录时自动安装到其下的 `Chat-now` 子文件夹。
+12. 修复转发附件后的下载权限判断：同一个附件被多条消息引用时，下载接口会检查所有关联会话，只要当前用户属于其中任一会话即可下载。
+13. 官网项目入口改为展示 GitHub 仓库、健康检查和接口文档。
+
+后端发布：
+
+```text
+已部署。
+备份：/opt/fif-im/backups/backend-022-20260618-120754
+补丁备份：/opt/fif-im/backups/backend-022b-20260618-122312
+```
+
+官网发布：
+
+```text
+已发布 Chat-now-Setup-0.2.2.exe。
+备份：/opt/fif-im/backups/web-setup-022-20260618-120841
+size: 13048320
+sha256: 15780eec88b05ff3987ea7bdee19b0f8f5b4fecc1dbef6063b16dc13e8bbae0b
+```
+
+验证结果：
+
+```text
+python -m compileall backend/src/fif_im
+dart format lib test
+flutter analyze
+flutter test
+flutter build windows --release
+线上 health 正常
+线上 latest.json 为 0.2.2 Build 22
+线上安装包 HEAD 为 13048320 / application/octet-stream
+线上安装包 sha256 与本地一致
+附件上传后按文件名复用接口烟测通过：UploadId=12，ReuseId=12
+附件转发下载权限补丁已部署，线上 health 正常
+附件转发下载链路烟测通过：A 上传并发送附件给 B，B 转发同一附件给 C，C 下载成功且内容匹配。UploadId=13，MessageId=69/70
+```
+
+### 10.7 0.2.3 Build 28
+
+主要内容：
+
+1. 注册必须绑定 QQ 号和手机号。
+2. QQ 号、手机号增加唯一约束，一个号码只能注册一个账号。
+3. 新注册账号默认头像使用 QQ 头像地址。
+4. 登录页新增找回密码，需验证用户名、昵称、绑定 QQ 号、绑定手机号。
+5. 个人页新增修改密码，校验字段同找回密码。
+6. 聊天页支持删除与指定人的聊天记录；服务端硬删除会话、消息和不再引用的附件文件。
+7. 好友列表支持删除好友；服务端双向删除好友关系、好友申请记录和两人直接会话。
+8. 发送消息入队后输入框立即恢复焦点，可继续输入下一条。
+9. 剪贴板粘贴增强：支持图片、Windows FileDropList 文件和文本路径文件。
+10. 官网和自动更新元数据发布 0.2.3 Build 28。
+11. 新增 `deploy/.env.example`，便于换服务器部署。
+
+后端发布：
+
+```text
+已部署。
+迁移：004_account_bindings.sql
+备份：/opt/fif-im/backups/backend-023-20260618-152946
+```
+
+官网发布：
+
+```text
+已发布 Chat-now-Setup-0.2.3.exe。
+备份：/opt/fif-im/backups/web-023-20260618-153137
+size: 13055488
+sha256: 5857230278edeb0937b41a8f84d784093ef0aaee4441a6e0b02675ce1dc8c53b
+```
+
+删档操作：
+
+```text
+删档前已导出旧用户 id、username、nickname、created_at 到本地：
+D:\Documents\Chat-now\exports\users_before_purge_20260618-232912.csv
+
+随后执行：
+python scripts/purge_user_data.py --yes
+
+线上确认：
+users/messages/uploaded_files/friendships/friend_requests/conversations 均为 0。
+/app/uploads 下文件数为 0。
+```
+
+重要约束：
+
+```text
+2026-06-18 晚间用户已在 0.2.3 官网安装包注册新账号。
+不要再导出用户表。
+不要备份数据库卷。
+不要备份 /app/uploads。
+不要把用户刚注册的信息放进开源备份或迁移备份。
+后续验证只做 health/latest/installer HEAD 等无用户数据检查，除非用户明确要求注册测试账号。
+```
+
+验证结果：
+
+```text
+python -m compileall backend/src/fif_im backend/scripts
+dart format lib test
+flutter analyze
+flutter test
+flutter build windows --release
+线上 health 正常
+新协议烟测曾在删档前通过：注册绑定、QQ 唯一、找回密码、加好友、发消息、删除聊天、删除好友。
 ```
 
 ## 11. 使用过的插件、skills 和工具
@@ -1224,7 +1360,7 @@ cd D:\Documents\Chat-now\client_flutter
 ```powershell
 Invoke-WebRequest -Uri https://fiforz.duckdns.org/ -UseBasicParsing
 Invoke-RestMethod -Uri https://fiforz.duckdns.org/downloads/latest.json
-Invoke-WebRequest -Uri https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.1.exe -Method Head -UseBasicParsing
+Invoke-WebRequest -Uri https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.2.exe -Method Head -UseBasicParsing
 Invoke-RestMethod -Uri https://fiforz.duckdns.org/fif-im/health
 ```
 
@@ -1261,7 +1397,7 @@ Remove-Item "$env:APPDATA\Chat-now" -Recurse -Force
 
 1. 新版已修复 `navigatorKey`。
 2. 新版已增加“关于 -> 检查更新”。
-3. 历史上 0.1.9 曾把 build 提高到 14，让旧版进入强制更新页；当前客户端目标版本是 0.2.1 Build 21。
+3. 历史上 0.1.9 曾把 build 提高到 14，让旧版进入强制更新页；当前客户端目标版本是 0.2.3 Build 28。
 
 ### 14.4 WebSocket 握手失败
 
@@ -1343,7 +1479,7 @@ flutter build windows --release
 本地安装包：
 
 ```text
-D:\Documents\Chat-now\client_flutter\installer\dist\Chat-now-Setup-0.2.1.exe
+D:\Documents\Chat-now\client_flutter\installer\dist\Chat-now-Setup-0.2.3.exe
 ```
 
 本地 Release：
@@ -1355,13 +1491,13 @@ D:\Documents\Chat-now\client_flutter\build\windows\x64\runner\Release
 本地官网安装包：
 
 ```text
-D:\Documents\Chat-now\web\downloads\Chat-now-Setup-0.2.1.exe
+D:\Documents\Chat-now\web\downloads\Chat-now-Setup-0.2.3.exe
 ```
 
 线上安装包：
 
 ```text
-https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.1.exe
+https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.3.exe
 ```
 
 线上版本 JSON：

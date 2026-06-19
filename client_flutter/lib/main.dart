@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'src/attachment_cache.dart';
 import 'src/api_client.dart';
@@ -26,7 +27,15 @@ String friendlyOperationError(Object exc) {
       text.contains('Failed host lookup')) {
     return '服务器连接超时，请稍后再试';
   }
-  return text;
+  return switch (text) {
+    'Username already exists' => '用户名已被注册',
+    'QQ already exists' => '该 QQ 号已绑定其他账号',
+    'Phone already exists' => '该手机号已绑定其他账号',
+    'Invalid credentials' => '用户名或密码错误',
+    'Account verification failed' => '账号验证失败，请核对用户名、昵称、QQ 号和手机号',
+    'Friend not found' => '好友关系不存在或已删除',
+    _ => text,
+  };
 }
 
 Map<String, dynamic>? attachmentFrom(Map<String, dynamic>? message) {
@@ -73,6 +82,31 @@ String formatBytes(int bytes) {
     return '${mb.toStringAsFixed(1)} MB';
   }
   return '${(mb / 1024).toStringAsFixed(1)} GB';
+}
+
+DateTime? parseServerTime(Object? value) {
+  if (value == null) {
+    return null;
+  }
+  return DateTime.tryParse('$value')?.toLocal();
+}
+
+String formatMessageTime(Object? value) {
+  final time = parseServerTime(value);
+  if (time == null) {
+    return '';
+  }
+  final now = DateTime.now();
+  final hh = time.hour.toString().padLeft(2, '0');
+  final mm = time.minute.toString().padLeft(2, '0');
+  if (time.year == now.year && time.month == now.month && time.day == now.day) {
+    return '$hh:$mm';
+  }
+  return '${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')} $hh:$mm';
+}
+
+String fileNameFromPath(String path) {
+  return path.split(RegExp(r'[\\/]')).last;
 }
 
 Widget userAvatar(ApiClient api, Map user, {double radius = 20}) {
@@ -398,10 +432,160 @@ class _LoginPageState extends State<LoginPage> {
                 icon: const Icon(Icons.person_add),
                 label: const Text('创建账号'),
               ),
+              TextButton.icon(
+                onPressed: busy
+                    ? null
+                    : () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => PasswordResetPage(api: widget.api),
+                        )),
+                icon: const Icon(Icons.lock_reset),
+                label: const Text('找回密码'),
+              ),
               if (error != null)
                 Text(error!,
                     style:
                         TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class PasswordResetPage extends StatefulWidget {
+  const PasswordResetPage({
+    super.key,
+    required this.api,
+    this.initialUser,
+    this.changePassword = false,
+  });
+
+  final ApiClient api;
+  final Map<String, dynamic>? initialUser;
+  final bool changePassword;
+
+  @override
+  State<PasswordResetPage> createState() => _PasswordResetPageState();
+}
+
+class _PasswordResetPageState extends State<PasswordResetPage> {
+  late final username = TextEditingController(
+    text: widget.initialUser?['username'] as String? ?? '',
+  );
+  late final nickname = TextEditingController(
+    text: widget.initialUser?['nickname'] as String? ?? '',
+  );
+  final qqNumber = TextEditingController();
+  final phoneNumber = TextEditingController();
+  final newPassword = TextEditingController();
+  bool busy = false;
+  String? error;
+
+  Future<void> _submit() async {
+    if (busy) {
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      if (widget.changePassword) {
+        await widget.api.changePassword(
+          username: username.text.trim(),
+          nickname: nickname.text.trim(),
+          qqNumber: qqNumber.text.trim(),
+          phoneNumber: phoneNumber.text.trim(),
+          newPassword: newPassword.text,
+        );
+      } else {
+        await widget.api.resetPassword(
+          username: username.text.trim(),
+          nickname: nickname.text.trim(),
+          qqNumber: qqNumber.text.trim(),
+          phoneNumber: phoneNumber.text.trim(),
+          newPassword: newPassword.text,
+        );
+      }
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(widget.changePassword ? '密码已修改' : '密码已重置')),
+      );
+      Navigator.of(context).pop();
+    } catch (exc) {
+      if (mounted) {
+        setState(() => error = friendlyOperationError(exc));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    username.dispose();
+    nickname.dispose();
+    qqNumber.dispose();
+    phoneNumber.dispose();
+    newPassword.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.changePassword ? '修改密码' : '找回密码')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              TextField(
+                controller: username,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: '用户名'),
+              ),
+              TextField(
+                controller: nickname,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: '昵称'),
+              ),
+              TextField(
+                controller: qqNumber,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: '绑定 QQ 号'),
+              ),
+              TextField(
+                controller: phoneNumber,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: '绑定手机号'),
+              ),
+              TextField(
+                controller: newPassword,
+                obscureText: true,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
+                decoration: const InputDecoration(labelText: '新密码'),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: busy ? null : _submit,
+                icon: const Icon(Icons.lock_reset),
+                label: Text(busy ? '正在提交' : '确认修改'),
+              ),
+              if (error != null)
+                Text(
+                  error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
             ],
           ),
         ),
@@ -425,6 +609,8 @@ class _RegisterPageState extends State<RegisterPage> {
   final username = TextEditingController();
   final nickname = TextEditingController();
   final password = TextEditingController();
+  final qqNumber = TextEditingController();
+  final phoneNumber = TextEditingController();
   bool busy = false;
   String? error;
 
@@ -437,8 +623,13 @@ class _RegisterPageState extends State<RegisterPage> {
       error = null;
     });
     try {
-      final result = await widget.api
-          .register(username.text, password.text, nickname.text);
+      final result = await widget.api.register(
+        username.text.trim(),
+        password.text,
+        nickname.text.trim(),
+        qqNumber.text.trim(),
+        phoneNumber.text.trim(),
+      );
       await widget.onSignedIn(result['access_token'] as String,
           Map<String, dynamic>.from(result['user'] as Map));
       if (mounted) Navigator.of(context).pop();
@@ -456,6 +647,8 @@ class _RegisterPageState extends State<RegisterPage> {
     username.dispose();
     nickname.dispose();
     password.dispose();
+    qqNumber.dispose();
+    phoneNumber.dispose();
     super.dispose();
   }
 
@@ -480,9 +673,19 @@ class _RegisterPageState extends State<RegisterPage> {
               TextField(
                   controller: password,
                   obscureText: true,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: '密码')),
+              TextField(
+                  controller: qqNumber,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: 'QQ 号')),
+              TextField(
+                  controller: phoneNumber,
+                  keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _register(),
-                  decoration: const InputDecoration(labelText: '密码')),
+                  decoration: const InputDecoration(labelText: '手机号')),
               const SizedBox(height: 16),
               FilledButton.icon(
                   onPressed: busy ? null : _register,
@@ -1031,6 +1234,50 @@ class _FriendsPageState extends State<FriendsPage> {
     }
   }
 
+  Future<void> _deleteFriend(Map<String, dynamic> friend) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('删除 ${displayName(friend)}'),
+        content: const Text('删除好友会同时删除双方云端聊天记录，删除后无法恢复。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('确认删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    try {
+      await widget.api.deleteFriend(friend['id'] as int);
+      if (!mounted) {
+        return;
+      }
+      setState(() => friends.removeWhere((item) => item['id'] == friend['id']));
+      await AppCache.saveFriends(widget.api.currentUserId, friends);
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('好友已删除，云端聊天记录已清除')),
+      );
+    } catch (exc) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('删除好友失败：${_friendlyError(exc)}')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
@@ -1079,6 +1326,11 @@ class _FriendsPageState extends State<FriendsPage> {
                         receiverId: friend['id'] as int,
                       ),
                     )),
+                  ),
+                  IconButton(
+                    tooltip: '删除好友',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => _deleteFriend(friend),
                   ),
                 ],
               ),
@@ -1769,9 +2021,6 @@ class _ProfilePageState extends State<ProfilePage> {
         return;
       }
       if (version == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('检查更新失败：没有读取到版本信息')),
-        );
         return;
       }
       if (!UpdateService.hasUpdate(version)) {
@@ -1785,13 +2034,9 @@ class _ProfilePageState extends State<ProfilePage> {
         return;
       }
       await _showUpdateDialog(version);
-    } catch (exc) {
-      if (!mounted) {
-        return;
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('检查更新失败：${friendlyOperationError(exc)}')),
-      );
+    } catch (_) {
+      // Version checks are opportunistic. Network failures retry inside
+      // UpdateService and stay silent if the server is temporarily unreachable.
     } finally {
       if (mounted) {
         setState(() => checkingUpdate = false);
@@ -1895,6 +2140,18 @@ class _ProfilePageState extends State<ProfilePage> {
             onPressed: widget.onLogout,
             icon: const Icon(Icons.logout),
             label: const Text('退出登录')),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => PasswordResetPage(
+              api: widget.api,
+              initialUser: widget.me,
+              changePassword: true,
+            ),
+          )),
+          icon: const Icon(Icons.lock_reset),
+          label: const Text('修改密码'),
+        ),
         if (message != null) Text(message!),
         const SizedBox(height: 24),
         const Divider(),
@@ -1912,22 +2169,142 @@ class _ProfilePageState extends State<ProfilePage> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.verified),
-          title: const Text('当前版本'),
+          title: Text(checkingUpdate ? '正在检查更新' : '当前版本'),
           subtitle: Text(
             '${UpdateService.currentVersionName}（Build ${UpdateService.currentBuildNumber}）',
           ),
+          onTap: _checkForUpdates,
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.cloud_outlined),
-          title: const Text('线上服务'),
-          subtitle: Text(AppEnvironment.apiBaseUrl),
+          leading: const Icon(Icons.code),
+          title: const Text('GitHub 仓库'),
+          subtitle: const Text('fiforz/Chat-now.git'),
+          onTap: () => UpdateService.openDownload(
+            'https://github.com/fiforz/Chat-now.git',
+          ),
         ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: checkingUpdate ? null : _checkForUpdates,
-          icon: const Icon(Icons.system_update_alt),
-          label: Text(checkingUpdate ? '正在检查更新' : '检查更新'),
+      ],
+    );
+  }
+}
+
+class ForwardMessageDialog extends StatefulWidget {
+  const ForwardMessageDialog({super.key, required this.api});
+
+  final ApiClient api;
+
+  @override
+  State<ForwardMessageDialog> createState() => _ForwardMessageDialogState();
+}
+
+class _ForwardMessageDialogState extends State<ForwardMessageDialog> {
+  final search = TextEditingController();
+  final friends = <Map<String, dynamic>>[];
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    search.addListener(() => setState(() {}));
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final items = await widget.api.friends();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        friends
+          ..clear()
+          ..addAll(items.map((item) => Map<String, dynamic>.from(item as Map)));
+        loading = false;
+      });
+    } catch (exc) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        loading = false;
+        error = friendlyOperationError(exc);
+      });
+    }
+  }
+
+  List<Map<String, dynamic>> get filteredFriends {
+    final keyword = search.text.trim().toLowerCase();
+    if (keyword.isEmpty) {
+      return friends;
+    }
+    return friends.where((friend) {
+      final haystack = [
+        friend['remark'],
+        friend['display_name'],
+        friend['nickname'],
+        friend['username'],
+      ].whereType<Object>().join(' ').toLowerCase();
+      return haystack.contains(keyword);
+    }).toList();
+  }
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = filteredFriends;
+    return AlertDialog(
+      title: const Text('转发给好友'),
+      content: SizedBox(
+        width: 420,
+        height: 480,
+        child: Column(
+          children: [
+            TextField(
+              controller: search,
+              autofocus: true,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: '搜索备注、昵称或用户名',
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (loading) const LinearProgressIndicator(),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final friend = items[index];
+                  return ListTile(
+                    leading: userAvatar(widget.api, friend),
+                    title: Text(displayName(friend)),
+                    subtitle: Text(friend['username'] as String? ?? ''),
+                    onTap: () => Navigator.of(context).pop(friend),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
         ),
       ],
     );
@@ -1954,6 +2331,7 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState extends State<ChatPage> {
   final input = TextEditingController();
+  final inputFocusNode = FocusNode();
   final scrollController = ScrollController();
   final messages = <Map<String, dynamic>>[];
   final Map<int, AttachmentProgress> attachmentProgress =
@@ -1965,9 +2343,12 @@ class _ChatPageState extends State<ChatPage> {
   final Set<String> retryingClientIds = <String>{};
   int? conversationId;
   bool loading = true;
-  bool sending = false;
+  int activeSends = 0;
+  String? pendingAttachmentPath;
   String? error;
   String? realtimeWarning;
+
+  bool get sending => activeSends > 0;
 
   @override
   void initState() {
@@ -2114,7 +2495,54 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   void _handleRealtime(Map<String, dynamic> event) {
-    if (event['type'] != 'message' && event['type'] != 'message_ack') {
+    if (event['type'] == 'conversation_deleted') {
+      final eventConversationId = event['conversation_id'];
+      if (eventConversationId != conversationId) {
+        return;
+      }
+      setState(() {
+        messages.clear();
+        error = '这段聊天记录已从云端删除';
+      });
+      unawaited(AppCache.deleteConversation(
+        widget.api.currentUserId,
+        conversationId,
+      ));
+      return;
+    }
+
+    if (event['type'] == 'friend_deleted' &&
+        event['friend_id'] == widget.receiverId) {
+      setState(() => error = '好友关系已删除，无法继续发送消息');
+      return;
+    }
+
+    if (event['type'] == 'messages_read') {
+      final eventConversationId = event['conversation_id'];
+      if (eventConversationId != conversationId) {
+        return;
+      }
+      final ids = (event['message_ids'] as List? ?? const [])
+          .map((item) => item is int ? item : int.tryParse('$item'))
+          .whereType<int>()
+          .toSet();
+      if (ids.isEmpty) {
+        return;
+      }
+      setState(() {
+        for (final message in messages) {
+          if (ids.contains(message['id'])) {
+            message['read_at'] = event['read_at'];
+          }
+        }
+      });
+      unawaited(_saveCurrentMessages());
+      return;
+    }
+
+    if (event['type'] != 'message' &&
+        event['type'] != 'message_ack' &&
+        event['type'] != 'message_recalled') {
       return;
     }
     final message = Map<String, dynamic>.from(event['message'] as Map);
@@ -2230,12 +2658,31 @@ class _ChatPageState extends State<ChatPage> {
     return latest == 0 ? null : latest;
   }
 
-  Future<void> _markReadFromMessages() {
-    return AppCache.markConversationRead(
+  Future<void> _markReadFromMessages() async {
+    await AppCache.markConversationRead(
       widget.api.currentUserId,
       conversationId,
       _latestMessageId(),
     );
+    final id = conversationId;
+    if (id == null) {
+      return;
+    }
+    try {
+      final updated = await widget.api.markConversationRead(id);
+      if (!mounted || updated.isEmpty) {
+        return;
+      }
+      setState(() {
+        for (final raw in updated) {
+          _upsertMessage(Map<String, dynamic>.from(raw as Map));
+        }
+      });
+      await _saveCurrentMessages();
+    } catch (_) {
+      // Local read markers still prevent repeated unread badges; server read
+      // receipts will retry when history is refreshed.
+    }
   }
 
   String _newClientMessageId() {
@@ -2280,41 +2727,99 @@ class _ChatPageState extends State<ChatPage> {
     };
   }
 
+  void _beginSend() {
+    if (!mounted) {
+      return;
+    }
+    setState(() => activeSends++);
+  }
+
+  void _endSend() {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      if (activeSends > 0) {
+        activeSends--;
+      }
+    });
+    inputFocusNode.requestFocus();
+  }
+
+  void _setPendingAttachment(String path) {
+    setState(() {
+      pendingAttachmentPath = path;
+      error = null;
+    });
+    inputFocusNode.requestFocus();
+  }
+
   Future<void> _send() async {
+    final pendingPath = pendingAttachmentPath;
+    if (pendingPath != null) {
+      setState(() => pendingAttachmentPath = null);
+      inputFocusNode.requestFocus();
+      unawaited(_sendAttachmentPath(pendingPath));
+      return;
+    }
+
     final text = input.text.trim();
-    if (text.isEmpty || sending) {
+    if (text.isEmpty) {
       return;
     }
     input.clear();
     final clientMessageId = _newClientMessageId();
     final localMessage = _localMessage(text, clientMessageId);
     setState(() {
-      sending = true;
       error = null;
       _upsertMessage(localMessage);
     });
+    _beginSend();
     _scrollToLatest();
+    inputFocusNode.requestFocus();
     unawaited(_saveCurrentMessages());
-    await _sendQueuedMessage(localMessage, showSnackBar: true);
-    if (mounted) {
-      setState(() => sending = false);
-    }
+    unawaited(
+      _sendQueuedMessage(localMessage, showSnackBar: true)
+          .whenComplete(_endSend),
+    );
   }
 
-  Future<void> _sendAttachment({required bool imagesOnly}) async {
-    if (sending) {
-      return;
-    }
+  Future<void> _pickAttachment({required bool imagesOnly}) async {
     final path = await WindowsFilePicker.pickFile(imagesOnly: imagesOnly);
     if (path == null) {
       return;
     }
+    _setPendingAttachment(path);
+  }
+
+  Future<void> _pasteAttachmentFromClipboard() async {
+    final path = await WindowsFilePicker.attachmentPathFromClipboard();
+    if (path == null) {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      final text = data?.text;
+      if (text != null && text.isNotEmpty) {
+        final selection = input.selection;
+        final start = selection.start < 0 ? input.text.length : selection.start;
+        final end = selection.end < 0 ? input.text.length : selection.end;
+        input.text = input.text.replaceRange(start, end, text);
+        input.selection = TextSelection.collapsed(offset: start + text.length);
+      }
+      inputFocusNode.requestFocus();
+      return;
+    }
+    _setPendingAttachment(path);
+  }
+
+  Future<void> _sendAttachmentPath(String path) async {
     setState(() {
-      sending = true;
       error = null;
     });
+    _beginSend();
+    inputFocusNode.requestFocus();
     try {
-      final attachment = await widget.api.uploadMessageFile(path);
+      final fileName = fileNameFromPath(path);
+      final attachment = await widget.api.reuseMessageFile(fileName) ??
+          await widget.api.uploadMessageFile(path);
       final localPath = await AttachmentCache.copyFromLocal(attachment, path);
       final clientMessageId = _newClientMessageId();
       final localMessage = _localAttachmentMessage(
@@ -2337,9 +2842,7 @@ class _ChatPageState extends State<ChatPage> {
         SnackBar(content: Text('上传附件失败：${_friendlyError(exc)}')),
       );
     } finally {
-      if (mounted) {
-        setState(() => sending = false);
-      }
+      _endSend();
     }
   }
 
@@ -2670,15 +3173,93 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  bool _canRecall(Map<String, dynamic> message) {
+    if (message['sender_id'] != widget.api.currentUserId ||
+        message['status'] == 'recalled' ||
+        message['id'] == null) {
+      return false;
+    }
+    final createdAt = parseServerTime(message['created_at']);
+    if (createdAt == null) {
+      return false;
+    }
+    return DateTime.now().difference(createdAt) <= const Duration(minutes: 2);
+  }
+
+  Future<void> _recallMessage(Map<String, dynamic> message) async {
+    final rawId = message['id'];
+    final id = rawId is int ? rawId : int.tryParse('${rawId ?? ''}');
+    if (id == null) {
+      return;
+    }
+    try {
+      final recalled = await widget.api.recallMessage(id);
+      if (!mounted) {
+        return;
+      }
+      setState(() => _upsertMessage(recalled));
+      await _saveCurrentMessages();
+    } catch (exc) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('撤回失败：${_friendlyError(exc)}')),
+      );
+    }
+  }
+
+  Future<void> _forwardMessage(Map<String, dynamic> message) async {
+    final friend = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => ForwardMessageDialog(api: widget.api),
+    );
+    if (friend == null) {
+      return;
+    }
+    try {
+      final attachment = attachmentFrom(message);
+      final clientMessageId = _newClientMessageId();
+      if (attachment != null) {
+        final content = (attachment['original_name'] as String?) ??
+            (message['content'] as String?) ??
+            '附件';
+        await widget.api.sendMessage(
+          receiverId: friend['id'] as int,
+          content: content,
+          messageType: attachment['file_type'] as String? ?? 'file',
+          attachmentId: attachment['id'] as int?,
+          clientMessageId: clientMessageId,
+        );
+      } else {
+        await widget.api.sendMessage(
+          receiverId: friend['id'] as int,
+          content: message['content'] as String? ?? '',
+          clientMessageId: clientMessageId,
+        );
+      }
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已转发给 ${displayName(friend)}')),
+      );
+    } catch (exc) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('转发失败：${_friendlyError(exc)}')),
+      );
+    }
+  }
+
   Future<void> _showAttachmentMenu(
     Map<String, dynamic> message,
     Offset position,
   ) async {
     final attachment = attachmentFrom(message);
-    if (attachment == null) {
-      return;
-    }
-    final isImage = attachment['file_type'] == 'image';
+    final isImage = attachment?['file_type'] == 'image';
     final selected = await showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(
@@ -2688,12 +3269,17 @@ class _ChatPageState extends State<ChatPage> {
         position.dy,
       ),
       items: [
-        PopupMenuItem(
-          value: isImage ? 'view' : 'open',
-          child: Text(isImage ? '查看图片' : '打开文件'),
-        ),
-        const PopupMenuItem(value: 'save', child: Text('另存为')),
+        if (attachment != null)
+          PopupMenuItem(
+            value: isImage ? 'view' : 'open',
+            child: Text(isImage ? '查看图片' : '打开文件'),
+          ),
+        if (attachment != null)
+          const PopupMenuItem(value: 'save', child: Text('另存为')),
         if (isImage) const PopupMenuItem(value: 'copy', child: Text('复制图片')),
+        const PopupMenuItem(value: 'forward', child: Text('转发')),
+        if (_canRecall(message))
+          const PopupMenuItem(value: 'recall', child: Text('撤回')),
       ],
     );
     if (selected == 'view') {
@@ -2704,10 +3290,23 @@ class _ChatPageState extends State<ChatPage> {
       await _saveAttachmentAs(message);
     } else if (selected == 'copy') {
       await _copyImage(message);
+    } else if (selected == 'forward') {
+      await _forwardMessage(message);
+    } else if (selected == 'recall') {
+      await _recallMessage(message);
     }
   }
 
   Widget _buildMessageContent(Map<String, dynamic> message) {
+    if (message['status'] == 'recalled' ||
+        message['message_type'] == 'recalled') {
+      return Text(
+        message['sender_id'] == widget.api.currentUserId
+            ? '你撤回了一条消息'
+            : '对方撤回了一条消息',
+        style: Theme.of(context).textTheme.bodySmall,
+      );
+    }
     final attachment = attachmentFrom(message);
     if (attachment == null) {
       return Text(message['content'] as String? ?? '');
@@ -2796,6 +3395,141 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  String _messageStatusLabel(Map<String, dynamic> message) {
+    if (message['status'] == 'recalled') {
+      return '已撤回';
+    }
+    if (message['status'] == '待发送') {
+      return '待发送';
+    }
+    if (message['status'] == '发送中') {
+      return '发送中';
+    }
+    if (message['status'] == '发送失败') {
+      return '发送失败';
+    }
+    if (message['sender_id'] == widget.api.currentUserId &&
+        message['read_at'] != null) {
+      return '已读';
+    }
+    if (message['sender_id'] == widget.api.currentUserId &&
+        message['delivered_at'] != null) {
+      return '已送达';
+    }
+    return message['sender_id'] == widget.api.currentUserId ? '已发送' : '';
+  }
+
+  Widget _messageFooter(Map<String, dynamic> message) {
+    final time = formatMessageTime(message['created_at']);
+    final status = _messageStatusLabel(message);
+    final label = [time, status].where((part) => part.isNotEmpty).join(' · ');
+    if (label.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Text(label, style: Theme.of(context).textTheme.labelSmall);
+  }
+
+  Future<void> _showInputMenu(Offset position) async {
+    final selected = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        position.dx,
+        position.dy,
+        position.dx,
+        position.dy,
+      ),
+      items: const [
+        PopupMenuItem(value: 'paste', child: Text('粘贴')),
+        PopupMenuItem(value: 'send', child: Text('发送')),
+      ],
+    );
+    if (selected == 'paste') {
+      await _pasteAttachmentFromClipboard();
+    } else if (selected == 'send') {
+      await _send();
+    }
+  }
+
+  Future<void> _deleteCurrentConversation() async {
+    final id = conversationId;
+    if (id == null) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('删除聊天记录'),
+        content: Text('将永久删除与 ${widget.title} 的云端聊天记录，删除后无法恢复。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('确认删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    try {
+      await widget.api.deleteConversation(id);
+      await AppCache.deleteConversation(widget.api.currentUserId, id);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        messages.clear();
+        error = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('聊天记录已从云端删除')),
+      );
+      Navigator.of(context).maybePop();
+    } catch (exc) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('删除聊天失败：${_friendlyError(exc)}')),
+      );
+    }
+  }
+
+  Widget _pendingAttachmentBar() {
+    final path = pendingAttachmentPath;
+    if (path == null) {
+      return const SizedBox.shrink();
+    }
+    final name = fileNameFromPath(path);
+    final isImage =
+        RegExp(r'\.(png|jpg|jpeg|gif|webp|bmp)$', caseSensitive: false)
+            .hasMatch(path);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(isImage ? Icons.image : Icons.insert_drive_file),
+          const SizedBox(width: 8),
+          Expanded(child: Text(name, overflow: TextOverflow.ellipsis)),
+          IconButton(
+            tooltip: '移除',
+            onPressed: () => setState(() => pendingAttachmentPath = null),
+            icon: const Icon(Icons.close),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   void dispose() {
     resendTimer?.cancel();
@@ -2803,6 +3537,7 @@ class _ChatPageState extends State<ChatPage> {
     realtimeErrorSubscription?.cancel();
     realtime?.dispose();
     scrollController.dispose();
+    inputFocusNode.dispose();
     input.dispose();
     super.dispose();
   }
@@ -2810,7 +3545,17 @@ class _ChatPageState extends State<ChatPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(
+        title: Text(widget.title),
+        actions: [
+          IconButton(
+            tooltip: '删除聊天记录',
+            onPressed:
+                conversationId == null ? null : _deleteCurrentConversation,
+            icon: const Icon(Icons.delete_outline),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           if (loading) const LinearProgressIndicator(),
@@ -2838,34 +3583,36 @@ class _ChatPageState extends State<ChatPage> {
                 return Align(
                   alignment:
                       mine ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    constraints: const BoxConstraints(maxWidth: 320),
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: mine
-                          ? Theme.of(context).colorScheme.primaryContainer
-                          : Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildMessageContent(message),
-                        const SizedBox(height: 4),
-                        Text(
-                          message['status'] as String? ?? 'sent',
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                      ],
+                  child: GestureDetector(
+                    onSecondaryTapDown: (details) =>
+                        _showAttachmentMenu(message, details.globalPosition),
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 320),
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: mine
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildMessageContent(message),
+                          const SizedBox(height: 4),
+                          _messageFooter(message),
+                        ],
+                      ),
                     ),
                   ),
                 );
               },
             ),
           ),
+          _pendingAttachmentBar(),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(8),
@@ -2873,27 +3620,40 @@ class _ChatPageState extends State<ChatPage> {
                 children: [
                   IconButton(
                     tooltip: '发送图片',
-                    onPressed: sending
-                        ? null
-                        : () => _sendAttachment(imagesOnly: true),
+                    onPressed: () => _pickAttachment(imagesOnly: true),
                     icon: const Icon(Icons.image),
                   ),
                   IconButton(
                     tooltip: '发送文件',
-                    onPressed: sending
-                        ? null
-                        : () => _sendAttachment(imagesOnly: false),
+                    onPressed: () => _pickAttachment(imagesOnly: false),
                     icon: const Icon(Icons.attach_file),
                   ),
                   Expanded(
-                      child: TextField(
-                          controller: input,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _send(),
-                          decoration: const InputDecoration(hintText: '输入消息'))),
+                    child: CallbackShortcuts(
+                      bindings: {
+                        const SingleActivator(
+                          LogicalKeyboardKey.keyV,
+                          control: true,
+                        ): () => unawaited(_pasteAttachmentFromClipboard()),
+                      },
+                      child: Focus(
+                        child: GestureDetector(
+                          onSecondaryTapDown: (details) =>
+                              _showInputMenu(details.globalPosition),
+                          child: TextField(
+                            controller: input,
+                            focusNode: inputFocusNode,
+                            textInputAction: TextInputAction.send,
+                            onSubmitted: (_) => _send(),
+                            decoration: const InputDecoration(hintText: '输入消息'),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                   IconButton(
                       tooltip: '发送',
-                      onPressed: sending ? null : _send,
+                      onPressed: _send,
                       icon: sending
                           ? const SizedBox.square(
                               dimension: 20,

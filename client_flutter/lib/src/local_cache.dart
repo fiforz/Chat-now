@@ -117,6 +117,33 @@ class AppCache {
     await _write(userId, data);
   }
 
+  static Future<void> deleteConversation(
+    int? userId,
+    int? conversationId,
+  ) async {
+    if (conversationId == null) {
+      return;
+    }
+    final data = await _read(userId);
+    final existingMessages = data['messages'];
+    if (existingMessages is Map<String, dynamic>) {
+      existingMessages.remove('$conversationId');
+      data['messages'] = existingMessages;
+    }
+    final existingConversations = data['conversations'];
+    if (existingConversations is List) {
+      data['conversations'] = existingConversations
+          .where((item) => item is! Map || '${item['id']}' != '$conversationId')
+          .toList();
+    }
+    final existingMarkers = data['readMarkers'];
+    if (existingMarkers is Map<String, dynamic>) {
+      existingMarkers.remove('$conversationId');
+      data['readMarkers'] = existingMarkers;
+    }
+    await _write(userId, data);
+  }
+
   static Future<Map<int, int>> loadReadMarkers(int? userId) async {
     final data = await _read(userId);
     final rawMarkers = data['readMarkers'];

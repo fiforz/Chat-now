@@ -13,10 +13,17 @@ class UserPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class CurrentUserOut(UserPublic):
+    qq_number: str | None = None
+    phone_number: str | None = None
+
+
 class RegisterRequest(BaseModel):
     username: str = Field(min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_@.-]+$")
     password: str = Field(min_length=6, max_length=128)
     nickname: str | None = Field(default=None, max_length=64)
+    qq_number: str = Field(min_length=5, max_length=12, pattern=r"^[1-9][0-9]{4,11}$")
+    phone_number: str = Field(min_length=11, max_length=11, pattern=r"^1[3-9][0-9]{9}$")
 
 
 class LoginRequest(BaseModel):
@@ -24,10 +31,18 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class PasswordResetRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=64)
+    nickname: str = Field(min_length=1, max_length=64)
+    qq_number: str = Field(min_length=5, max_length=12, pattern=r"^[1-9][0-9]{4,11}$")
+    phone_number: str = Field(min_length=11, max_length=11, pattern=r"^1[3-9][0-9]{9}$")
+    new_password: str = Field(min_length=6, max_length=128)
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
-    user: UserPublic
+    user: CurrentUserOut
 
 
 class UserUpdateRequest(BaseModel):
@@ -48,6 +63,10 @@ class UploadedFileOut(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class MessageUploadReuseRequest(BaseModel):
+    filename: str = Field(min_length=1, max_length=255)
 
 
 class FriendRequestCreate(BaseModel):
@@ -119,3 +138,8 @@ class ConversationOut(BaseModel):
 
 class OkResponse(BaseModel):
     ok: bool = True
+
+
+class MarkReadResponse(BaseModel):
+    updated: int
+    messages: list[MessageOut]

@@ -1,13 +1,15 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from ..crud import are_friends, ensure_direct_conversation
+from ..crud import are_friends, direct_key, ensure_direct_conversation
 from ..deps import get_current_user, get_db
-from ..models import FriendRequest, Friendship, User
-from ..schemas import FriendOut, FriendRemarkUpdate, FriendRequestCreate, FriendRequestOut
+from ..models import Conversation, FriendRequest, Friendship, User
+from ..realtime import manager
+from ..schemas import FriendOut, FriendRemarkUpdate, FriendRequestCreate, FriendRequestOut, OkResponse
+from ..services import delete_conversation_forever
 
 router = APIRouter()
 
@@ -147,6 +149,58 @@ def update_friend_remark(
     db.refresh(friendship)
     db.refresh(friend)
     return _friend_out(friendship, friend)
+
+
+@router.delete("/{friend_id}", response_model=OkResponse)
+async def delete_friend(
+    friend_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    if friend_id == current_user.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot delete yourself")
+    if not are_friends(db, current_user.id, friend_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Friend not found")
+
+    friendship_rows = db.scalars(
+        select(Friendship).where(
+            or_(
+                and_(Friendship.user_id == current_user.id, Friendship.friend_id == friend_id),
+                and_(Friendship.user_id == friend_id, Friendship.friend_id == current_user.id),
+            )
+        )
+    ).all()
+    for friendship in friendship_rows:
+        db.delete(friendship)
+
+    request_rows = db.scalars(
+        select(FriendRequest).where(
+            or_(
+                and_(FriendRequest.from_user_id == current_user.id, FriendRequest.to_user_id == friend_id),
+                and_(FriendRequest.from_user_id == friend_id, FriendRequest.to_user_id == current_user.id),
+            )
+        )
+    ).all()
+    for friend_request in request_rows:
+        db.delete(friend_request)
+
+    conversation_id = None
+    conversation = db.scalar(
+        select(Conversation).where(Conversation.direct_key == direct_key(current_user.id, friend_id))
+    )
+    if conversation is not None:
+        conversation_id = conversation.id
+        delete_conversation_forever(db, conversation)
+
+    db.commit()
+    payload = {"type": "friend_deleted", "friend_id": current_user.id}
+    await manager.send_to_user(friend_id, payload)
+    await manager.send_to_user(current_user.id, {"type": "friend_deleted", "friend_id": friend_id})
+    if conversation_id is not None:
+        delete_payload = {"type": "conversation_deleted", "conversation_id": conversation_id}
+        await manager.send_to_user(friend_id, delete_payload)
+        await manager.send_to_user(current_user.id, delete_payload)
+    return OkResponse()
 
 
 def _friend_out(friendship: Friendship, user: User) -> dict:

@@ -1,13 +1,15 @@
 from typing import Annotated
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..deps import get_current_user, get_db
 from ..models import Conversation, ConversationMember, Message, User
-from ..schemas import ConversationOut, MessageCreate, MessageOut, UserPublic
-from ..services import create_and_dispatch_message, latest_message, require_conversation_member
+from ..realtime import manager
+from ..schemas import ConversationOut, MarkReadResponse, MessageCreate, MessageOut, OkResponse, UserPublic
+from ..services import create_and_dispatch_message, delete_conversation_forever, latest_message, require_conversation_member
 
 router = APIRouter()
 
@@ -68,3 +70,95 @@ async def send_message(
 ):
     return await create_and_dispatch_message(db, current_user.id, body)
 
+
+@router.post("/messages/{message_id}/recall", response_model=MessageOut)
+async def recall_message(
+    message_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    message = db.get(Message, message_id)
+    if message is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
+    require_conversation_member(db, message.conversation_id, current_user.id)
+    if message.sender_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only sender can recall this message")
+    if message.status == "recalled":
+        return message
+
+    now = datetime.now(timezone.utc)
+    created_at = message.created_at
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    if now - created_at > timedelta(minutes=2):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Recall window has expired")
+
+    message.status = "recalled"
+    message.message_type = "recalled"
+    message.content = "消息已撤回"
+    message.attachment_id = None
+    db.add(message)
+    db.commit()
+    db.refresh(message)
+
+    payload = {
+        "type": "message_recalled",
+        "message": MessageOut.model_validate(message).model_dump(mode="json"),
+    }
+    for user_id in require_conversation_member(db, message.conversation_id, current_user.id):
+        await manager.send_to_user(user_id, payload)
+    return message
+
+
+@router.post("/conversations/{conversation_id}/read", response_model=MarkReadResponse)
+async def mark_conversation_read(
+    conversation_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    require_conversation_member(db, conversation_id, current_user.id)
+    now = datetime.now(timezone.utc)
+    messages = db.scalars(
+        select(Message).where(
+            Message.conversation_id == conversation_id,
+            Message.sender_id != current_user.id,
+            Message.read_at.is_(None),
+            Message.status != "recalled",
+        )
+    ).all()
+    for message in messages:
+        message.read_at = now
+        db.add(message)
+    db.commit()
+    for message in messages:
+        db.refresh(message)
+
+    payload = {
+        "type": "messages_read",
+        "conversation_id": conversation_id,
+        "reader_id": current_user.id,
+        "message_ids": [message.id for message in messages],
+        "read_at": now.isoformat(),
+    }
+    sender_ids = {message.sender_id for message in messages}
+    for user_id in sender_ids:
+        await manager.send_to_user(user_id, payload)
+    return MarkReadResponse(updated=len(messages), messages=list(messages))
+
+
+@router.delete("/conversations/{conversation_id}", response_model=OkResponse)
+async def delete_conversation(
+    conversation_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    conversation = db.get(Conversation, conversation_id)
+    if conversation is None:
+        return OkResponse()
+    member_ids = require_conversation_member(db, conversation_id, current_user.id)
+    delete_conversation_forever(db, conversation)
+    db.commit()
+    payload = {"type": "conversation_deleted", "conversation_id": conversation_id}
+    for user_id in member_ids:
+        await manager.send_to_user(user_id, payload)
+    return OkResponse()

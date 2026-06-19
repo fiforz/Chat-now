@@ -171,11 +171,22 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> register(
-      String username, String password, String nickname) async {
+    String username,
+    String password,
+    String nickname,
+    String qqNumber,
+    String phoneNumber,
+  ) async {
     final response = await _post(
       uri('/api/auth/register'),
       jsonEncode(
-        {'username': username, 'password': password, 'nickname': nickname},
+        {
+          'username': username,
+          'password': password,
+          'nickname': nickname,
+          'qq_number': qqNumber,
+          'phone_number': phoneNumber,
+        },
       ),
     );
     return Map<String, dynamic>.from(_decode(response));
@@ -192,6 +203,46 @@ class ApiClient {
   Future<Map<String, dynamic>> me() async {
     final response = await _get(uri('/api/auth/me'));
     return Map<String, dynamic>.from(_decode(response));
+  }
+
+  Future<void> resetPassword({
+    required String username,
+    required String nickname,
+    required String qqNumber,
+    required String phoneNumber,
+    required String newPassword,
+  }) async {
+    final response = await _post(
+      uri('/api/auth/reset-password'),
+      jsonEncode({
+        'username': username,
+        'nickname': nickname,
+        'qq_number': qqNumber,
+        'phone_number': phoneNumber,
+        'new_password': newPassword,
+      }),
+    );
+    _decode(response);
+  }
+
+  Future<void> changePassword({
+    required String username,
+    required String nickname,
+    required String qqNumber,
+    required String phoneNumber,
+    required String newPassword,
+  }) async {
+    final response = await _post(
+      uri('/api/auth/change-password'),
+      jsonEncode({
+        'username': username,
+        'nickname': nickname,
+        'qq_number': qqNumber,
+        'phone_number': phoneNumber,
+        'new_password': newPassword,
+      }),
+    );
+    _decode(response);
   }
 
   Future<List<dynamic>> searchUsers(String keyword) async {
@@ -237,6 +288,17 @@ class ApiClient {
       return request;
     });
     return Map<String, dynamic>.from(await _decodeStreamed(response));
+  }
+
+  Future<Map<String, dynamic>?> reuseMessageFile(String fileName) async {
+    final response = await _post(
+      uri('/api/uploads/messages/reuse'),
+      jsonEncode({'filename': fileName}),
+    );
+    if (response.statusCode == 404) {
+      return null;
+    }
+    return Map<String, dynamic>.from(_decode(response));
   }
 
   Future<List<int>> downloadFile(
@@ -302,6 +364,13 @@ class ApiClient {
     return Map<String, dynamic>.from(_decode(response));
   }
 
+  Future<void> deleteFriend(int friendId) async {
+    final response = await _requestWithRetry(
+      () => http.delete(uri('/api/friends/$friendId'), headers: headers),
+    );
+    _decode(response);
+  }
+
   Future<List<dynamic>> friendRequests() async {
     final response = await _get(uri('/api/friends/requests'));
     return List<dynamic>.from(_decode(response));
@@ -356,6 +425,14 @@ class ApiClient {
     return List<dynamic>.from(_decode(response));
   }
 
+  Future<void> deleteConversation(int conversationId) async {
+    final response = await _requestWithRetry(
+      () => http.delete(uri('/api/conversations/$conversationId'),
+          headers: headers),
+    );
+    _decode(response);
+  }
+
   Future<Map<String, dynamic>> sendMessage(
       {int? conversationId,
       int? receiverId,
@@ -375,5 +452,17 @@ class ApiClient {
       }),
     );
     return Map<String, dynamic>.from(_decode(response));
+  }
+
+  Future<Map<String, dynamic>> recallMessage(int messageId) async {
+    final response = await _post(uri('/api/messages/$messageId/recall'), null);
+    return Map<String, dynamic>.from(_decode(response));
+  }
+
+  Future<List<dynamic>> markConversationRead(int conversationId) async {
+    final response =
+        await _post(uri('/api/conversations/$conversationId/read'), null);
+    final decoded = Map<String, dynamic>.from(_decode(response));
+    return List<dynamic>.from(decoded['messages'] as List? ?? const []);
   }
 }

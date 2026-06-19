@@ -21,6 +21,7 @@
         <a href="#account">注册/登录</a>
         <a href="#features">功能</a>
         <a href="#changelog">更新日志</a>
+        <a href="https://github.com/fiforz/Chat-now.git" target="_blank" rel="noopener">GitHub</a>
         <a href="/fif-im/docs">接口文档</a>
       </nav>
     </header>
@@ -36,10 +37,10 @@
             面向 Windows 的轻量即时通讯软件，支持账号注册、好友申请、一对一聊天、图片与文件发送、头像上传、历史消息、本地缓存、未读提醒和自动版本检查。
           </p>
           <div class="hero-actions">
-            <a class="primary-action" href="/downloads/Chat-now-Setup-0.2.1.exe">下载 Windows 安装包</a>
+            <a class="primary-action" href="/downloads/Chat-now-Setup-0.2.3.exe">下载 Windows 安装包</a>
             <a class="secondary-action" href="#account">注册或登录</a>
           </div>
-          <p class="version-line">当前发布版本：<strong>0.2.1</strong></p>
+          <p class="version-line">当前发布版本：<strong>0.2.3</strong></p>
         </div>
       </section>
 
@@ -54,10 +55,10 @@
         </div>
         <div class="download-panel">
           <h3>Windows 版</h3>
-          <p>版本 0.2.1，构建号 21。</p>
-          <a class="primary-action" href="/downloads/Chat-now-Setup-0.2.1.exe">立即下载</a>
+          <p>版本 0.2.3，构建号 28。</p>
+          <a class="primary-action" href="/downloads/Chat-now-Setup-0.2.3.exe">立即下载</a>
           <a class="secondary-action" href="/downloads/latest.json">查看版本信息</a>
-          <a class="secondary-action" href="/downloads/Chat-now-Setup-0.2.1.exe">备用安装包下载</a>
+          <a class="secondary-action" href="/downloads/Chat-now-Setup-0.2.3.exe">备用安装包下载</a>
         </div>
       </section>
 
@@ -132,10 +133,14 @@
 
       <section id="status" class="section status-band">
         <div>
-          <p class="eyebrow">服务入口</p>
-          <h2>线上服务状态</h2>
+          <p class="eyebrow">项目入口</p>
+          <h2>代码仓库与接口</h2>
         </div>
         <dl class="status-list">
+          <div>
+            <dt>GitHub 仓库</dt>
+            <dd><a href="https://github.com/fiforz/Chat-now.git" target="_blank" rel="noopener">fiforz/Chat-now.git</a></dd>
+          </div>
           <div>
             <dt>健康检查</dt>
             <dd><a href="/fif-im/health">/fif-im/health</a></dd>
@@ -143,10 +148,6 @@
           <div>
             <dt>接口文档</dt>
             <dd><a href="/fif-im/docs">/fif-im/docs</a></dd>
-          </div>
-          <div>
-            <dt>WebSocket</dt>
-            <dd>wss://fiforz.duckdns.org/fif-im/ws?token=&lt;JWT&gt;</dd>
           </div>
         </dl>
       </section>
@@ -158,6 +159,39 @@
           <p>新版本在上，旧版本在下，记录每次发布解决了什么问题。</p>
         </div>
         <div class="changelog-list">
+          <article class="changelog-entry">
+            <div>
+              <time datetime="2026-06-18">2026-06-18</time>
+              <h3>0.2.3 Build 28</h3>
+            </div>
+            <ul>
+              <li>注册必须绑定 QQ 号和手机号，并默认使用 QQ 头像。</li>
+              <li>QQ 号和手机号增加唯一约束，一个号码只能注册一个账号。</li>
+              <li>登录页新增找回密码，个人页新增修改密码，需校验用户名、昵称、QQ 号和手机号。</li>
+              <li>支持删除指定聊天记录，云端同步硬删除且不保留聊天备份。</li>
+              <li>支持删除好友，双方好友列表同步移除，并清理两人的云端聊天记录。</li>
+              <li>发送消息入队后输入框立即恢复焦点，可继续输入下一条。</li>
+              <li>增强剪贴板文件粘贴，支持从剪贴板粘贴普通文件作为待发送附件。</li>
+              <li>本次发布执行删档，清空旧用户、旧聊天记录、旧密码和旧上传文件。</li>
+            </ul>
+          </article>
+          <article class="changelog-entry">
+            <div>
+              <time datetime="2026-06-18">2026-06-18</time>
+              <h3>0.2.2 Build 22</h3>
+            </div>
+            <ul>
+              <li>消息气泡显示发送时间，自己发出的消息支持已读标记。</li>
+              <li>两分钟内发送的文字、图片、文件可在右键菜单撤回。</li>
+              <li>右键菜单新增转发，可转发文字、图片和文件给好友。</li>
+              <li>转发好友选择页支持搜索备注、昵称和用户名。</li>
+              <li>上传附件前按文件名复用服务器已有文件，并刷新 7 天过期时间。</li>
+              <li>输入框支持 Ctrl+V 或右键粘贴剪贴板图片/文件，回车发送。</li>
+              <li>发送时输入框保持焦点，并允许继续输入下一条消息。</li>
+              <li>点击“当前版本”检查更新，连接失败时自动重试且不弹失败提示。</li>
+              <li>安装器选择普通目录时自动安装到其下的 Chat-now 子文件夹。</li>
+            </ul>
+          </article>
           <article class="changelog-entry">
             <div>
               <time datetime="2026-06-18">2026-06-18</time>
@@ -212,7 +246,7 @@
 
     <footer class="site-footer">
       <span>Chat-now</span>
-      <span>Windows 客户端版本 0.2.1</span>
+      <span>Windows 客户端版本 0.2.3</span>
     </footer>
 
     <script>

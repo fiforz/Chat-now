@@ -10,4 +10,10 @@ build/
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
-
+exports/
+*.tar.gz
+*.zip
+client_flutter/installer/build/
+client_flutter/installer/dist/
+web/downloads/*.exe
+web/downloads/*.zip

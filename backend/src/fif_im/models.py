@@ -31,6 +31,8 @@ class User(TimestampMixin, Base):
     password_hash = Column(String(255), nullable=False)
     nickname = Column(String(64), nullable=False)
     avatar_url = Column(String(500), nullable=True)
+    qq_number = Column(String(32), nullable=True, unique=True, index=True)
+    phone_number = Column(String(32), nullable=True, unique=True, index=True)
 
 
 class FriendRequest(TimestampMixin, Base):

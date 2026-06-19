@@ -49,11 +49,23 @@ def test_friend_and_message_flow():
 
     user_a = client.post(
         "/api/auth/register",
-        json={"username": "alice", "password": "secret123", "nickname": "Alice"},
+        json={
+            "username": "alice",
+            "password": "secret123",
+            "nickname": "Alice",
+            "qq_number": "12345678",
+            "phone_number": "13800000001",
+        },
     )
     user_b = client.post(
         "/api/auth/register",
-        json={"username": "bob", "password": "secret123", "nickname": "Bob"},
+        json={
+            "username": "bob",
+            "password": "secret123",
+            "nickname": "Bob",
+            "qq_number": "12345679",
+            "phone_number": "13800000002",
+        },
     )
     assert user_a.status_code == 201
     assert user_b.status_code == 201
@@ -129,3 +141,36 @@ def test_friend_and_message_flow():
     contents = [message["content"] for message in messages.json()]
     assert "hello online" in contents
     assert "hello offline" in contents
+
+    reset = client.post(
+        "/api/auth/reset-password",
+        json={
+            "username": "bob",
+            "nickname": "Bob",
+            "qq_number": "12345679",
+            "phone_number": "13800000002",
+            "new_password": "changed123",
+        },
+    )
+    assert reset.status_code == 200
+    assert client.post(
+        "/api/auth/login",
+        json={"username": "bob", "password": "changed123"},
+    ).status_code == 200
+
+    delete_conversation = client.delete(
+        f"/api/conversations/{conversation_id}",
+        headers=auth_headers(token_a),
+    )
+    assert delete_conversation.status_code == 200
+    assert (
+        client.get(
+            f"/api/conversations/{conversation_id}/messages",
+            headers=auth_headers(token_b),
+        ).status_code
+        == 403
+    )
+
+    delete_friend = client.delete(f"/api/friends/{bob_id}", headers=auth_headers(token_a))
+    assert delete_friend.status_code == 200
+    assert client.get("/api/friends", headers=auth_headers(token_a)).json() == []

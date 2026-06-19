@@ -14,8 +14,8 @@ namespace ChatNowInstaller
     internal static class Program
     {
         private const string AppName = "Chat-now";
-        private const string VersionName = "0.2.1";
-        private const int BuildNumber = 21;
+        private const string VersionName = "0.2.3";
+        private const int BuildNumber = 28;
         private const string Publisher = "Chat-now";
         private const string RegistryPath = @"Software\Chat-now";
         private const string UninstallRegistryPath =
@@ -189,12 +189,13 @@ namespace ChatNowInstaller
 
             private void InstallButtonOnClick(object sender, EventArgs e)
             {
-                var installPath = installPathBox.Text.Trim();
+                var installPath = NormalizeInstallPath(installPathBox.Text.Trim());
                 if (string.IsNullOrWhiteSpace(installPath))
                 {
                     MessageBox.Show(this, "请先选择安装位置。", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
+                installPathBox.Text = installPath;
 
                 installButton.Enabled = false;
                 cancelButton.Enabled = false;
@@ -223,7 +224,7 @@ namespace ChatNowInstaller
 
             private void Install(string installPath)
             {
-                installPath = Path.GetFullPath(Environment.ExpandEnvironmentVariables(installPath));
+                installPath = NormalizeInstallPath(installPath);
                 var targetExe = Path.Combine(installPath, AppName + ".exe");
 
                 statusLabel.Text = "正在检查旧版本";
@@ -258,6 +259,22 @@ namespace ChatNowInstaller
                 progressBar.Value = 92;
                 Application.DoEvents();
                 SaveInstallInfo(installPath);
+            }
+
+            private static string NormalizeInstallPath(string installPath)
+            {
+                if (string.IsNullOrWhiteSpace(installPath))
+                {
+                    return string.Empty;
+                }
+                var fullPath = Path.GetFullPath(Environment.ExpandEnvironmentVariables(installPath));
+                var trimmed = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                var leaf = Path.GetFileName(trimmed);
+                if (!string.Equals(leaf, AppName, StringComparison.OrdinalIgnoreCase))
+                {
+                    trimmed = Path.Combine(trimmed, AppName);
+                }
+                return trimmed;
             }
 
             private static void ExtractPayload(string installPath)

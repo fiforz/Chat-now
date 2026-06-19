@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ..crud import conversation_member_ids
 from ..deps import get_current_user, get_db, get_user_from_token
 from ..models import Message, UploadedFile, User
-from ..schemas import UploadedFileOut
+from ..schemas import MessageUploadReuseRequest, UploadedFileOut
 
 router = APIRouter(prefix="/api/uploads", tags=["uploads"])
 
@@ -164,6 +164,43 @@ async def upload_message_file(
     return asset
 
 
+@router.post("/messages/reuse", response_model=UploadedFileOut)
+def reuse_message_file_by_name(
+    body: MessageUploadReuseRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    original_name = _safe_filename(body.filename)
+    now = datetime.now(timezone.utc)
+    asset = db.scalar(
+        select(UploadedFile)
+        .where(
+            UploadedFile.owner_id == current_user.id,
+            UploadedFile.purpose == "message",
+            UploadedFile.original_name == original_name,
+            UploadedFile.deleted_at.is_(None),
+        )
+        .order_by(UploadedFile.created_at.desc(), UploadedFile.id.desc())
+        .limit(1)
+    )
+    if asset is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reusable file not found")
+    if asset.expires_at is not None and asset.expires_at <= now:
+        _mark_deleted(db, asset, now)
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reusable file not found")
+    if not Path(asset.storage_path).exists():
+        _mark_deleted(db, asset, now)
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reusable file not found")
+
+    asset.expires_at = now + timedelta(days=MESSAGE_RETENTION_DAYS)
+    db.add(asset)
+    db.commit()
+    db.refresh(asset)
+    return asset
+
+
 def _optional_user(request: Request, db: Session) -> User | None:
     authorization = request.headers.get("authorization") or ""
     prefix = "Bearer "
@@ -182,11 +219,13 @@ def _ensure_can_download(request: Request, db: Session, asset: UploadedFile) -> 
     if asset.owner_id == user.id:
         return
 
-    message = db.scalar(select(Message).where(Message.attachment_id == asset.id).limit(1))
-    if message is None:
+    messages = db.scalars(select(Message).where(Message.attachment_id == asset.id)).all()
+    if not messages:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="File is not shared")
-    if user.id not in conversation_member_ids(db, message.conversation_id):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not allowed to download this file")
+    for message in messages:
+        if user.id in conversation_member_ids(db, message.conversation_id):
+            return
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not allowed to download this file")
 
 
 @router.get("/files/{file_id}")

@@ -27,23 +27,33 @@ class AppVersion {
 }
 
 class UpdateService {
-  static const currentVersionName = '0.2.1';
-  static const currentBuildNumber = 21;
+  static const currentVersionName = '0.2.3';
+  static const currentBuildNumber = 28;
   static const latestVersionUrl =
       'https://fiforz.duckdns.org/downloads/latest.json';
 
   static Future<AppVersion?> fetchLatest() async {
-    final response = await http
-        .get(Uri.parse(latestVersionUrl))
-        .timeout(const Duration(seconds: 12));
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      return null;
+    for (var attempt = 0; attempt < 4; attempt++) {
+      try {
+        final response = await http
+            .get(Uri.parse(latestVersionUrl))
+            .timeout(const Duration(seconds: 12));
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          return null;
+        }
+        final data = jsonDecode(response.body);
+        if (data is! Map<String, dynamic>) {
+          return null;
+        }
+        return AppVersion.fromJson(data);
+      } catch (error) {
+        if (attempt == 3) {
+          break;
+        }
+        await Future<void>.delayed(Duration(seconds: attempt + 1));
+      }
     }
-    final data = jsonDecode(response.body);
-    if (data is! Map<String, dynamic>) {
-      return null;
-    }
-    return AppVersion.fromJson(data);
+    return null;
   }
 
   static bool hasUpdate(AppVersion latest) {

@@ -1,10 +1,10 @@
 {
   "appName": "Chat-now",
   "platform": "windows",
-  "versionName": "0.2.1",
-  "buildNumber": 21,
-  "downloadUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.1.exe",
-  "installerUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.1.exe",
-  "portableUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.1.exe",
-  "releaseNotes": "0.2.1：修复聊天窗口默认停在第一条消息的问题；图片消息支持查看、另存为和复制；附件下载显示进度并降低超时概率；新增只对自己可见的好友备注；顶部菜单中文化；优化头像和昵称编辑；更换无黑边图标。"
+  "versionName": "0.2.3",
+  "buildNumber": 28,
+  "downloadUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.3.exe",
+  "installerUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.3.exe",
+  "portableUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.3.exe",
+  "releaseNotes": "0.2.3：注册必须绑定 QQ 号和手机号，默认使用 QQ 头像；QQ 号和手机号唯一；登录页新增找回密码，个人页新增修改密码；支持删除指定聊天记录并同步云端硬删除；支持删除好友并双向清理好友关系和云端聊天记录；发送消息入队后输入框立即恢复焦点；增强剪贴板文件粘贴；本次发布执行删档，清空旧用户、聊天记录和上传文件。"
 }

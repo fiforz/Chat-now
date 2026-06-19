@@ -1,4 +1,4 @@
-# Chat-now Flutter Client
+﻿# Chat-now Flutter Client
 
 This client targets Windows and Android from one Flutter codebase.
 
@@ -47,7 +47,7 @@ D:\Documents\Chat-now\client_flutter\build\windows\x64\runner\Release
 Do not send only `Chat-now.exe`. A Flutter Windows app also needs `flutter_windows.dll`, the `data` folder, and other runtime DLLs in the same Release directory. Use the generated installer for distribution:
 
 ```text
-D:\Documents\Chat-now\client_flutter\installer\dist\Chat-now-Setup-0.2.1.exe
+D:\Documents\Chat-now\client_flutter\installer\dist\Chat-now-Setup-0.2.3.exe
 ```
 
 The installer extracts the complete Release payload, creates shortcuts, registers a Windows uninstall entry, and installs `Chat-now-Uninstall.exe`. The uninstaller can either remove only program files while preserving user data, or completely remove local user data, login state, and chat cache.

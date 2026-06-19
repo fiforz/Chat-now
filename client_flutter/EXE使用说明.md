@@ -1,4 +1,4 @@
-# Chat-now.exe 使用说明
+﻿# Chat-now.exe 使用说明
 
 ## 如何启动
 
@@ -21,7 +21,7 @@ data
 正确做法是发送官网安装包：
 
 ```text
-D:\Documents\Chat-now\client_flutter\installer\dist\Chat-now-Setup-0.2.1.exe
+D:\Documents\Chat-now\client_flutter\installer\dist\Chat-now-Setup-0.2.3.exe
 ```
 
 安装包会把完整 Release 文件安装到用户选择的位置。

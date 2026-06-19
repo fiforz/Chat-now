@@ -1,14 +1,15 @@
 Chat-now Windows 安装包说明
 
-当前版本：0.2.1（Build 21）
+当前版本：0.2.3（Build 28）
 
 生成后的安装包：
-Chat-now-Setup-0.2.1.exe
+Chat-now-Setup-0.2.3.exe
 
 安装包行为：
 1. 双击运行后可选择安装位置。
 2. 安装内容等同于把完整 Windows Release 文件夹解压到所选目录。
 3. 如果电脑上已经安装过 Chat-now，安装器会优先使用上次安装目录。
+3.1 如果选择的安装位置不是以 Chat-now 结尾的文件夹，安装器会自动在该目录下创建 Chat-now 子文件夹。
 4. 如果旧版正在运行，安装器会提示关闭后再覆盖安装。
 5. 安装完成后会在当前用户桌面生成 Chat-now 快捷方式。
 6. 安装完成后会在安装目录生成 Chat-now-Uninstall.exe。

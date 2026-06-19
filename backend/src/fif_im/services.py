@@ -1,4 +1,6 @@
-from datetime import datetime, timezone
+import os
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from fastapi import HTTPException, status
 from sqlalchemy import desc, select
@@ -8,6 +10,8 @@ from .crud import are_friends, conversation_member_ids, ensure_direct_conversati
 from .models import Conversation, ConversationMember, Message, UploadedFile
 from .realtime import manager
 from .schemas import MessageCreate, MessageOut
+
+MESSAGE_RETENTION_DAYS = int(os.getenv("MESSAGE_UPLOAD_RETENTION_DAYS", "7"))
 
 
 def get_conversation_or_404(db: Session, conversation_id: int) -> Conversation:
@@ -33,17 +37,61 @@ def latest_message(db: Session, conversation_id: int) -> Message | None:
     )
 
 
+def _delete_asset_file(asset: UploadedFile) -> None:
+    try:
+        Path(asset.storage_path).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def delete_unreferenced_assets(db: Session, attachment_ids: list[int]) -> None:
+    for attachment_id in set(attachment_ids):
+        remaining = db.scalar(
+            select(Message.id).where(Message.attachment_id == attachment_id).limit(1)
+        )
+        if remaining is not None:
+            continue
+        asset = db.get(UploadedFile, attachment_id)
+        if asset is None:
+            continue
+        _delete_asset_file(asset)
+        db.delete(asset)
+
+
+def delete_conversation_forever(db: Session, conversation: Conversation) -> list[int]:
+    member_ids = conversation_member_ids(db, conversation.id)
+    attachment_ids = list(
+        db.scalars(
+            select(Message.attachment_id).where(
+                Message.conversation_id == conversation.id,
+                Message.attachment_id.is_not(None),
+            )
+        )
+    )
+    db.delete(conversation)
+    db.flush()
+    delete_unreferenced_assets(db, [item for item in attachment_ids if item is not None])
+    return member_ids
+
+
+def _user_can_reuse_attachment(db: Session, attachment_id: int, user_id: int) -> bool:
+    messages = db.scalars(select(Message).where(Message.attachment_id == attachment_id)).all()
+    return any(user_id in conversation_member_ids(db, message.conversation_id) for message in messages)
+
+
 def validate_message_attachment(db: Session, attachment_id: int, sender_id: int) -> UploadedFile:
     attachment = db.get(UploadedFile, attachment_id)
     if attachment is None or attachment.deleted_at is not None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found")
-    if attachment.owner_id != sender_id:
+    if attachment.owner_id != sender_id and not _user_can_reuse_attachment(db, attachment.id, sender_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Attachment owner mismatch")
     if attachment.purpose != "message":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid attachment purpose")
     now = datetime.now(timezone.utc)
     if attachment.expires_at is not None and attachment.expires_at <= now:
         raise HTTPException(status_code=status.HTTP_410_GONE, detail="Attachment has expired")
+    attachment.expires_at = now + timedelta(days=MESSAGE_RETENTION_DAYS)
+    db.add(attachment)
     return attachment
 
 
