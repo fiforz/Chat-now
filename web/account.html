@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>注册或登录 Chat-now</title>
+    <meta name="description" content="在官网注册或登录 Chat-now 账号。" />
+    <link rel="stylesheet" href="/assets/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Chat-now 首页">
+        <span class="brand-mark">C</span>
+        <span>Chat-now</span>
+      </a>
+      <nav class="nav" aria-label="主导航">
+        <a href="/download.html">下载</a>
+        <a href="/features.html">功能</a>
+        <a href="/changelog.html">更新日志</a>
+        <a href="/status.html">项目入口</a>
+      </nav>
+    </header>
+
+    <main class="page-main">
+      <section class="page-hero">
+        <a class="home-button secondary-action" href="/">返回首页</a>
+        <p class="eyebrow">账号入口</p>
+        <h1>注册或登录</h1>
+        <p>注册账号需要绑定 QQ 号和手机号。</p>
+      </section>
+
+      <section class="section account-section">
+        <div class="account-grid">
+          <form class="account-form" id="registerForm">
+            <h2>注册账号</h2>
+            <label>
+              用户名
+              <input name="username" autocomplete="username" required minlength="3" />
+            </label>
+            <label>
+              昵称
+              <input name="nickname" autocomplete="nickname" required />
+            </label>
+            <label>
+              密码
+              <input name="password" type="password" autocomplete="new-password" required minlength="6" />
+            </label>
+            <label>
+              QQ 号
+              <input name="qq_number" inputmode="numeric" required />
+            </label>
+            <label>
+              手机号
+              <input name="phone_number" inputmode="tel" autocomplete="tel" required />
+            </label>
+            <button class="primary-action" type="submit">注册</button>
+            <p class="form-status" id="registerStatus"></p>
+          </form>
+
+          <form class="account-form" id="loginForm">
+            <h2>登录账号</h2>
+            <label>
+              用户名
+              <input name="username" autocomplete="username" required />
+            </label>
+            <label>
+              密码
+              <input name="password" type="password" autocomplete="current-password" required />
+            </label>
+            <button class="primary-action" type="submit">登录</button>
+            <p class="form-status" id="loginStatus"></p>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Chat-now</span>
+      <span>Windows 客户端版本 0.2.4</span>
+    </footer>
+
+    <script>
+      async function submitJson(form, endpoint, statusElement) {
+        statusElement.textContent = "正在连接服务器...";
+        statusElement.className = "form-status";
+        const data = Object.fromEntries(new FormData(form).entries());
+        try {
+          const response = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+          });
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(body.detail || "请求失败");
+          }
+          statusElement.textContent = `成功：${body.user?.nickname || data.username}`;
+          statusElement.classList.add("success");
+          form.reset();
+        } catch (error) {
+          statusElement.textContent = `失败：${error.message}`;
+          statusElement.classList.add("error");
+        }
+      }
+
+      document.getElementById("registerForm").addEventListener("submit", (event) => {
+        event.preventDefault();
+        submitJson(event.currentTarget, "/fif-im/api/auth/register", document.getElementById("registerStatus"));
+      });
+
+      document.getElementById("loginForm").addEventListener("submit", (event) => {
+        event.preventDefault();
+        submitJson(event.currentTarget, "/fif-im/api/auth/login", document.getElementById("loginStatus"));
+      });
+    </script>
+  </body>
+</html>

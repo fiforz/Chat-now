@@ -6,282 +6,34 @@
     <title>Chat-now 即时通讯</title>
     <meta
       name="description"
-      content="Chat-now 是一款轻量 Windows 即时通讯客户端，支持注册登录、好友申请、一对一聊天、图片文件发送、头像上传、离线消息和版本更新提醒。"
+      content="Chat-now 是一款轻量 Windows 即时通讯客户端。"
     />
     <link rel="stylesheet" href="/assets/styles.css" />
   </head>
-  <body>
-    <header class="site-header">
+  <body class="home-body">
+    <header class="site-header home-header">
       <a class="brand" href="/" aria-label="Chat-now 首页">
         <span class="brand-mark">C</span>
         <span>Chat-now</span>
       </a>
       <nav class="nav" aria-label="主导航">
-        <a href="#download">下载</a>
-        <a href="#account">注册/登录</a>
-        <a href="#features">功能</a>
-        <a href="#changelog">更新日志</a>
-        <a href="https://github.com/fiforz/Chat-now.git" target="_blank" rel="noopener">GitHub</a>
-        <a href="/fif-im/docs">接口文档</a>
+        <a href="/download.html">下载</a>
+        <a href="/account.html">注册/登录</a>
+        <a href="/features.html">功能</a>
+        <a href="/changelog.html">更新日志</a>
+        <a href="/status.html">项目入口</a>
       </nav>
     </header>
 
-    <main>
-      <section class="hero">
-        <img class="hero-image" src="/assets/hero-chat.png" alt="Chat-now Windows 聊天界面预览" />
-        <div class="hero-shade" aria-hidden="true"></div>
-        <div class="hero-content">
-          <p class="eyebrow">Windows 客户端已发布</p>
-          <h1>Chat-now</h1>
-          <p class="hero-copy">
-            面向 Windows 的轻量即时通讯软件，支持账号注册、好友申请、一对一聊天、图片与文件发送、头像上传、历史消息、本地缓存、未读提醒和自动版本检查。
-          </p>
-          <div class="hero-actions">
-            <a class="primary-action" href="/downloads/Chat-now-Setup-0.2.3.exe">下载 Windows 安装包</a>
-            <a class="secondary-action" href="#account">注册或登录</a>
-          </div>
-          <p class="version-line">当前发布版本：<strong>0.2.3</strong></p>
-        </div>
-      </section>
-
-      <section id="download" class="section download-band">
-        <div class="section-heading">
-          <p class="eyebrow">客户端安装包</p>
-          <h2>下载 Windows 安装包</h2>
-          <p>
-            下载后双击运行，可选择安装位置。安装器会复制完整 Windows Release 文件、
-            覆盖旧版本，并在桌面创建 <strong>Chat-now</strong> 快捷方式。
-          </p>
-        </div>
-        <div class="download-panel">
-          <h3>Windows 版</h3>
-          <p>版本 0.2.3，构建号 28。</p>
-          <a class="primary-action" href="/downloads/Chat-now-Setup-0.2.3.exe">立即下载</a>
-          <a class="secondary-action" href="/downloads/latest.json">查看版本信息</a>
-          <a class="secondary-action" href="/downloads/Chat-now-Setup-0.2.3.exe">备用安装包下载</a>
-        </div>
-      </section>
-
-      <section id="account" class="section account-section">
-        <div class="section-heading">
-          <p class="eyebrow">账号入口</p>
-          <h2>在官网注册或登录</h2>
-        </div>
-        <div class="account-grid">
-          <form class="account-form" id="registerForm">
-            <h3>注册账号</h3>
-            <label>
-              用户名
-              <input name="username" autocomplete="username" required minlength="3" />
-            </label>
-            <label>
-              昵称
-              <input name="nickname" autocomplete="nickname" required />
-            </label>
-            <label>
-              密码
-              <input name="password" type="password" autocomplete="new-password" required minlength="6" />
-            </label>
-            <button class="primary-action" type="submit">注册</button>
-            <p class="form-status" id="registerStatus"></p>
-          </form>
-
-          <form class="account-form" id="loginForm">
-            <h3>登录账号</h3>
-            <label>
-              用户名
-              <input name="username" autocomplete="username" required />
-            </label>
-            <label>
-              密码
-              <input name="password" type="password" autocomplete="current-password" required />
-            </label>
-            <button class="primary-action" type="submit">登录</button>
-            <p class="form-status" id="loginStatus"></p>
-          </form>
-        </div>
-      </section>
-
-      <section id="features" class="section">
-        <div class="section-heading">
-          <p class="eyebrow">核心功能</p>
-          <h2>先把聊天体验做稳</h2>
-        </div>
-        <div class="feature-grid">
-          <article class="feature-card">
-            <h3>账号与资料</h3>
-            <p>支持注册、登录、JWT 鉴权、昵称和头像资料更新。</p>
-          </article>
-          <article class="feature-card">
-            <h3>好友关系</h3>
-            <p>支持搜索用户、发送好友申请、接受或拒绝请求。</p>
-          </article>
-          <article class="feature-card">
-            <h3>一对一聊天</h3>
-            <p>消息写入服务器并支持历史记录、图片文件发送、本地缓存和未读提醒。</p>
-          </article>
-          <article class="feature-card">
-            <h3>头像与附件</h3>
-            <p>支持上传并覆盖个人头像；聊天附件自动缓存到本机，服务器文件 7 天后自动删除。</p>
-          </article>
-          <article class="feature-card">
-            <h3>版本更新</h3>
-            <p>客户端启动时自动检查官网版本，重大版本差距会强制更新。</p>
-          </article>
-        </div>
-      </section>
-
-      <section id="status" class="section status-band">
-        <div>
-          <p class="eyebrow">项目入口</p>
-          <h2>代码仓库与接口</h2>
-        </div>
-        <dl class="status-list">
-          <div>
-            <dt>GitHub 仓库</dt>
-            <dd><a href="https://github.com/fiforz/Chat-now.git" target="_blank" rel="noopener">fiforz/Chat-now.git</a></dd>
-          </div>
-          <div>
-            <dt>健康检查</dt>
-            <dd><a href="/fif-im/health">/fif-im/health</a></dd>
-          </div>
-          <div>
-            <dt>接口文档</dt>
-            <dd><a href="/fif-im/docs">/fif-im/docs</a></dd>
-          </div>
-        </dl>
-      </section>
-
-      <section id="changelog" class="section changelog-section">
-        <div class="section-heading">
-          <p class="eyebrow">更新日志</p>
-          <h2>Chat-now 发展记录</h2>
-          <p>新版本在上，旧版本在下，记录每次发布解决了什么问题。</p>
-        </div>
-        <div class="changelog-list">
-          <article class="changelog-entry">
-            <div>
-              <time datetime="2026-06-18">2026-06-18</time>
-              <h3>0.2.3 Build 28</h3>
-            </div>
-            <ul>
-              <li>注册必须绑定 QQ 号和手机号，并默认使用 QQ 头像。</li>
-              <li>QQ 号和手机号增加唯一约束，一个号码只能注册一个账号。</li>
-              <li>登录页新增找回密码，个人页新增修改密码，需校验用户名、昵称、QQ 号和手机号。</li>
-              <li>支持删除指定聊天记录，云端同步硬删除且不保留聊天备份。</li>
-              <li>支持删除好友，双方好友列表同步移除，并清理两人的云端聊天记录。</li>
-              <li>发送消息入队后输入框立即恢复焦点，可继续输入下一条。</li>
-              <li>增强剪贴板文件粘贴，支持从剪贴板粘贴普通文件作为待发送附件。</li>
-              <li>本次发布执行删档，清空旧用户、旧聊天记录、旧密码和旧上传文件。</li>
-            </ul>
-          </article>
-          <article class="changelog-entry">
-            <div>
-              <time datetime="2026-06-18">2026-06-18</time>
-              <h3>0.2.2 Build 22</h3>
-            </div>
-            <ul>
-              <li>消息气泡显示发送时间，自己发出的消息支持已读标记。</li>
-              <li>两分钟内发送的文字、图片、文件可在右键菜单撤回。</li>
-              <li>右键菜单新增转发，可转发文字、图片和文件给好友。</li>
-              <li>转发好友选择页支持搜索备注、昵称和用户名。</li>
-              <li>上传附件前按文件名复用服务器已有文件，并刷新 7 天过期时间。</li>
-              <li>输入框支持 Ctrl+V 或右键粘贴剪贴板图片/文件，回车发送。</li>
-              <li>发送时输入框保持焦点，并允许继续输入下一条消息。</li>
-              <li>点击“当前版本”检查更新，连接失败时自动重试且不弹失败提示。</li>
-              <li>安装器选择普通目录时自动安装到其下的 Chat-now 子文件夹。</li>
-            </ul>
-          </article>
-          <article class="changelog-entry">
-            <div>
-              <time datetime="2026-06-18">2026-06-18</time>
-              <h3>0.2.1 Build 21</h3>
-            </div>
-            <ul>
-              <li>聊天窗口打开后自动定位到最新消息。</li>
-              <li>图片消息支持点击查看、右键菜单、另存为和复制图片。</li>
-              <li>附件下载改为流式下载并显示进度，降低大文件超时概率。</li>
-              <li>新增好友备注，备注只对自己可见。</li>
-              <li>顶部菜单中文化，个人页头像和昵称编辑交互优化。</li>
-              <li>更换无黑边应用图标。</li>
-            </ul>
-          </article>
-          <article class="changelog-entry">
-            <div>
-              <time datetime="2026-06-18">2026-06-18</time>
-              <h3>0.2.0 Build 20</h3>
-            </div>
-            <ul>
-              <li>支持上传并覆盖个人头像。</li>
-              <li>支持聊天发送图片和文件。</li>
-              <li>聊天附件自动缓存到安装目录。</li>
-              <li>服务器聊天附件 7 天后自动删除，过期后无法再次下载。</li>
-            </ul>
-          </article>
-          <article class="changelog-entry">
-            <div>
-              <time datetime="2026-06-18">2026-06-18</time>
-              <h3>0.1.9 Build 14</h3>
-            </div>
-            <ul>
-              <li>个人页新增“关于”和“检查更新”。</li>
-              <li>修复旧版启动时新版提示可能不弹出的问题。</li>
-              <li>提高构建号，让旧版本进入强制更新流程。</li>
-            </ul>
-          </article>
-          <article class="changelog-entry">
-            <div>
-              <time datetime="2026-06-18">2026-06-18</time>
-              <h3>0.1.8</h3>
-            </div>
-            <ul>
-              <li>生成 Windows 安装包，支持选择安装目录和覆盖安装。</li>
-              <li>安装完成创建桌面快捷方式和卸载入口。</li>
-              <li>卸载器支持保留用户信息或彻底清除。</li>
-            </ul>
-          </article>
-        </div>
-      </section>
+    <main class="home-main" aria-label="Chat-now 产品图">
+      <img class="home-product-image" src="/assets/hero-chat.png" alt="Chat-now Windows 聊天界面产品图" />
+      <div class="home-shade" aria-hidden="true"></div>
+      <div class="home-links" aria-label="官网入口">
+        <a class="home-link primary-action" href="/download.html">下载</a>
+        <a class="home-link secondary-action" href="/account.html">注册/登录</a>
+        <a class="home-link secondary-action" href="/changelog.html">更新日志</a>
+        <a class="home-link secondary-action" href="/features.html">功能</a>
+      </div>
     </main>
-
-    <footer class="site-footer">
-      <span>Chat-now</span>
-      <span>Windows 客户端版本 0.2.3</span>
-    </footer>
-
-    <script>
-      async function submitJson(form, endpoint, statusElement) {
-        statusElement.textContent = "正在连接服务器...";
-        statusElement.className = "form-status";
-        const data = Object.fromEntries(new FormData(form).entries());
-        try {
-          const response = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data),
-          });
-          const body = await response.json().catch(() => ({}));
-          if (!response.ok) {
-            throw new Error(body.detail || "请求失败");
-          }
-          statusElement.textContent = `成功：${body.user?.nickname || data.username}`;
-          statusElement.classList.add("success");
-          form.reset();
-        } catch (error) {
-          statusElement.textContent = `失败：${error.message}`;
-          statusElement.classList.add("error");
-        }
-      }
-
-      document.getElementById("registerForm").addEventListener("submit", (event) => {
-        event.preventDefault();
-        submitJson(event.currentTarget, "/fif-im/api/auth/register", document.getElementById("registerStatus"));
-      });
-
-      document.getElementById("loginForm").addEventListener("submit", (event) => {
-        event.preventDefault();
-        submitJson(event.currentTarget, "/fif-im/api/auth/login", document.getElementById("loginStatus"));
-      });
-    </script>
   </body>
 </html>

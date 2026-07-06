@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chat-now 更新日志</title>
+    <meta name="description" content="Chat-now 客户端更新日志。" />
+    <link rel="stylesheet" href="/assets/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Chat-now 首页">
+        <span class="brand-mark">C</span>
+        <span>Chat-now</span>
+      </a>
+      <nav class="nav" aria-label="主导航">
+        <a href="/download.html">下载</a>
+        <a href="/account.html">注册/登录</a>
+        <a href="/features.html">功能</a>
+        <a href="/status.html">项目入口</a>
+      </nav>
+    </header>
+
+    <main class="page-main">
+      <section class="page-hero">
+        <a class="home-button secondary-action" href="/">返回首页</a>
+        <p class="eyebrow">更新日志</p>
+        <h1>Chat-now 发展记录</h1>
+      </section>
+
+      <section class="section changelog-section">
+        <div class="changelog-list">
+          <article class="changelog-entry">
+            <div>
+              <time datetime="2026-06-22">2026-06-22</time>
+              <h2>0.2.4 Build 29</h2>
+            </div>
+            <ul>
+              <li>好友列表、好友申请和消息列表改为登录后后台持续刷新。</li>
+              <li>不在对应页面停留时，未读消息和未处理申请也会继续更新红点。</li>
+              <li>客户端处于后台时收到新消息，会触发 Windows 托盘气泡和系统提示音。</li>
+              <li>窗口可见但不在前台时收到新消息，会闪烁任务栏提醒。</li>
+              <li>官网注册表单补齐 QQ 号和手机号字段，匹配当前注册协议。</li>
+            </ul>
+          </article>
+          <article class="changelog-entry">
+            <div>
+              <time datetime="2026-06-18">2026-06-18</time>
+              <h2>0.2.3 Build 28</h2>
+            </div>
+            <ul>
+              <li>注册必须绑定 QQ 号和手机号，并默认使用 QQ 头像。</li>
+              <li>QQ 号和手机号增加唯一约束，一个号码只能注册一个账号。</li>
+              <li>登录页新增找回密码，个人页新增修改密码。</li>
+              <li>支持删除指定聊天记录，云端同步硬删除。</li>
+              <li>支持删除好友，双方好友列表同步移除，并清理两人的云端聊天记录。</li>
+              <li>增强剪贴板文件粘贴，支持从剪贴板粘贴普通文件作为待发送附件。</li>
+            </ul>
+          </article>
+          <article class="changelog-entry">
+            <div>
+              <time datetime="2026-06-18">2026-06-18</time>
+              <h2>0.2.2 Build 22</h2>
+            </div>
+            <ul>
+              <li>消息气泡显示发送时间，自己发出的消息支持已读标记。</li>
+              <li>两分钟内发送的文字、图片、文件可在右键菜单撤回。</li>
+              <li>右键菜单新增转发，可转发文字、图片和文件给好友。</li>
+              <li>上传附件前按文件名复用服务器已有文件，并刷新 7 天过期时间。</li>
+              <li>输入框支持 Ctrl+V 或右键粘贴剪贴板图片/文件。</li>
+            </ul>
+          </article>
+          <article class="changelog-entry">
+            <div>
+              <time datetime="2026-06-18">2026-06-18</time>
+              <h2>0.2.1 Build 21</h2>
+            </div>
+            <ul>
+              <li>聊天窗口打开后自动定位到最新消息。</li>
+              <li>图片消息支持点击查看、右键菜单、另存为和复制图片。</li>
+              <li>附件下载改为流式下载并显示进度。</li>
+              <li>新增好友备注，备注只对自己可见。</li>
+            </ul>
+          </article>
+          <article class="changelog-entry">
+            <div>
+              <time datetime="2026-06-18">2026-06-18</time>
+              <h2>0.2.0 Build 20</h2>
+            </div>
+            <ul>
+              <li>支持上传并覆盖个人头像。</li>
+              <li>支持聊天发送图片和文件。</li>
+              <li>聊天附件自动缓存到安装目录。</li>
+              <li>服务器聊天附件 7 天后自动删除，过期后无法再次下载。</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Chat-now</span>
+      <span>Windows 客户端版本 0.2.4</span>
+    </footer>
+  </body>
+</html>

@@ -1,9 +1,9 @@
 Chat-now Windows 安装包说明
 
-当前版本：0.2.3（Build 28）
+当前版本：0.2.4（Build 29）
 
 生成后的安装包：
-Chat-now-Setup-0.2.3.exe
+Chat-now-Setup-0.2.4.exe
 
 安装包行为：
 1. 双击运行后可选择安装位置。

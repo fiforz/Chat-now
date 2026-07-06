@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 class AppCache {
+  static Future<void> _writeQueue = Future<void>.value();
+
   static Future<Directory> _directory() async {
     final appData = Platform.environment['APPDATA'];
     final baseDir = appData == null || appData.isEmpty
@@ -43,6 +45,22 @@ class AppCache {
     await file.writeAsString(jsonEncode(data));
   }
 
+  static Future<void> _update(
+    int? userId,
+    void Function(Map<String, dynamic> data) update,
+  ) async {
+    if (userId == null) {
+      return;
+    }
+    final operation = _writeQueue.then((_) async {
+      final data = await _read(userId);
+      update(data);
+      await _write(userId, data);
+    });
+    _writeQueue = operation.catchError((_) {});
+    await operation;
+  }
+
   static Future<List<Map<String, dynamic>>> loadFriends(int? userId) async {
     final data = await _read(userId);
     final items = data['friends'];
@@ -56,9 +74,25 @@ class AppCache {
     int? userId,
     List<Map<String, dynamic>> friends,
   ) async {
+    await _update(userId, (data) => data['friends'] = friends);
+  }
+
+  static Future<List<Map<String, dynamic>>> loadFriendRequests(
+    int? userId,
+  ) async {
     final data = await _read(userId);
-    data['friends'] = friends;
-    await _write(userId, data);
+    final items = data['friendRequests'];
+    if (items is! List) {
+      return <Map<String, dynamic>>[];
+    }
+    return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  static Future<void> saveFriendRequests(
+    int? userId,
+    List<Map<String, dynamic>> requests,
+  ) async {
+    await _update(userId, (data) => data['friendRequests'] = requests);
   }
 
   static Future<List<Map<String, dynamic>>> loadConversations(
@@ -76,9 +110,7 @@ class AppCache {
     int? userId,
     List<Map<String, dynamic>> conversations,
   ) async {
-    final data = await _read(userId);
-    data['conversations'] = conversations;
-    await _write(userId, data);
+    await _update(userId, (data) => data['conversations'] = conversations);
   }
 
   static Future<List<Map<String, dynamic>>> loadMessages(
@@ -108,13 +140,13 @@ class AppCache {
     if (conversationId == null) {
       return;
     }
-    final data = await _read(userId);
-    final existing = data['messages'];
-    final messageMap =
-        existing is Map<String, dynamic> ? existing : <String, dynamic>{};
-    messageMap['$conversationId'] = messages;
-    data['messages'] = messageMap;
-    await _write(userId, data);
+    await _update(userId, (data) {
+      final existing = data['messages'];
+      final messageMap =
+          existing is Map<String, dynamic> ? existing : <String, dynamic>{};
+      messageMap['$conversationId'] = messages;
+      data['messages'] = messageMap;
+    });
   }
 
   static Future<void> deleteConversation(
@@ -124,24 +156,25 @@ class AppCache {
     if (conversationId == null) {
       return;
     }
-    final data = await _read(userId);
-    final existingMessages = data['messages'];
-    if (existingMessages is Map<String, dynamic>) {
-      existingMessages.remove('$conversationId');
-      data['messages'] = existingMessages;
-    }
-    final existingConversations = data['conversations'];
-    if (existingConversations is List) {
-      data['conversations'] = existingConversations
-          .where((item) => item is! Map || '${item['id']}' != '$conversationId')
-          .toList();
-    }
-    final existingMarkers = data['readMarkers'];
-    if (existingMarkers is Map<String, dynamic>) {
-      existingMarkers.remove('$conversationId');
-      data['readMarkers'] = existingMarkers;
-    }
-    await _write(userId, data);
+    await _update(userId, (data) {
+      final existingMessages = data['messages'];
+      if (existingMessages is Map<String, dynamic>) {
+        existingMessages.remove('$conversationId');
+        data['messages'] = existingMessages;
+      }
+      final existingConversations = data['conversations'];
+      if (existingConversations is List) {
+        data['conversations'] = existingConversations
+            .where(
+                (item) => item is! Map || '${item['id']}' != '$conversationId')
+            .toList();
+      }
+      final existingMarkers = data['readMarkers'];
+      if (existingMarkers is Map<String, dynamic>) {
+        existingMarkers.remove('$conversationId');
+        data['readMarkers'] = existingMarkers;
+      }
+    });
   }
 
   static Future<Map<int, int>> loadReadMarkers(int? userId) async {
@@ -172,17 +205,17 @@ class AppCache {
     if (conversationId == null || messageId == null) {
       return;
     }
-    final data = await _read(userId);
-    final existing = data['readMarkers'];
-    final markers =
-        existing is Map<String, dynamic> ? existing : <String, dynamic>{};
-    final current = markers['$conversationId'];
-    final currentId =
-        current is int ? current : int.tryParse('${current ?? 0}') ?? 0;
-    if (messageId > currentId) {
-      markers['$conversationId'] = messageId;
-      data['readMarkers'] = markers;
-      await _write(userId, data);
-    }
+    await _update(userId, (data) {
+      final existing = data['readMarkers'];
+      final markers =
+          existing is Map<String, dynamic> ? existing : <String, dynamic>{};
+      final current = markers['$conversationId'];
+      final currentId =
+          current is int ? current : int.tryParse('${current ?? 0}') ?? 0;
+      if (messageId > currentId) {
+        markers['$conversationId'] = messageId;
+        data['readMarkers'] = markers;
+      }
+    });
   }
 }

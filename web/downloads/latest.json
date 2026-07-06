@@ -1,10 +1,10 @@
 {
   "appName": "Chat-now",
   "platform": "windows",
-  "versionName": "0.2.3",
-  "buildNumber": 28,
-  "downloadUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.3.exe",
-  "installerUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.3.exe",
-  "portableUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.3.exe",
-  "releaseNotes": "0.2.3：注册必须绑定 QQ 号和手机号，默认使用 QQ 头像；QQ 号和手机号唯一；登录页新增找回密码，个人页新增修改密码；支持删除指定聊天记录并同步云端硬删除；支持删除好友并双向清理好友关系和云端聊天记录；发送消息入队后输入框立即恢复焦点；增强剪贴板文件粘贴；本次发布执行删档，清空旧用户、聊天记录和上传文件。"
+  "versionName": "0.2.4",
+  "buildNumber": 29,
+  "downloadUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.4.exe",
+  "installerUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.4.exe",
+  "portableUrl": "https://fiforz.duckdns.org/downloads/Chat-now-Setup-0.2.4.exe",
+  "releaseNotes": "0.2.4：好友、好友申请和消息列表改为登录后后台持续刷新，不再依赖停留在对应页面；收到新消息且客户端处于后台时触发 Windows 托盘气泡、系统提示音和任务栏闪烁；申请页新增未处理申请红点；官网注册表单补齐 QQ 号和手机号字段。"
 }

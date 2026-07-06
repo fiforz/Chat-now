@@ -53,6 +53,15 @@ class Win32Window {
   // If true, closing this window will quit the application.
   void SetQuitOnClose(bool quit_on_close);
 
+  // Returns true when the main window, or one of its child windows, is the
+  // foreground window.
+  bool IsForeground() const;
+
+  // Shows a tray notification and plays the system information sound if this
+  // window is currently in the background.
+  void ShowBackgroundNotification(const std::wstring& title,
+                                  const std::wstring& body);
+
   // Return a RECT representing the bounds of the current client area.
   RECT GetClientArea();
 

@@ -14,8 +14,8 @@ namespace ChatNowInstaller
     internal static class Program
     {
         private const string AppName = "Chat-now";
-        private const string VersionName = "0.2.3";
-        private const int BuildNumber = 28;
+        private const string VersionName = "0.2.4";
+        private const int BuildNumber = 29;
         private const string Publisher = "Chat-now";
         private const string RegistryPath = @"Software\Chat-now";
         private const string UninstallRegistryPath =

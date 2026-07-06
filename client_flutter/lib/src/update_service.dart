@@ -27,8 +27,8 @@ class AppVersion {
 }
 
 class UpdateService {
-  static const currentVersionName = '0.2.3';
-  static const currentBuildNumber = 28;
+  static const currentVersionName = '0.2.4';
+  static const currentBuildNumber = 29;
   static const latestVersionUrl =
       'https://fiforz.duckdns.org/downloads/latest.json';
 

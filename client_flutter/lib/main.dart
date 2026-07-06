@@ -12,6 +12,7 @@ import 'src/realtime_client.dart';
 import 'src/session_store.dart';
 import 'src/update_service.dart';
 import 'src/windows_file_picker.dart';
+import 'src/windows_notifications.dart';
 
 void main() {
   runApp(const FifImApp());
@@ -107,6 +108,25 @@ String formatMessageTime(Object? value) {
 
 String fileNameFromPath(String path) {
   return path.split(RegExp(r'[\\/]')).last;
+}
+
+int? intFromValue(Object? value) {
+  if (value is int) {
+    return value;
+  }
+  return int.tryParse('${value ?? ''}');
+}
+
+int? messageIdFrom(Map<dynamic, dynamic>? message) {
+  return intFromValue(message?['id']);
+}
+
+String compactNotificationText(String value) {
+  final compact = value.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (compact.length <= 120) {
+    return compact;
+  }
+  return '${compact.substring(0, 117)}...';
 }
 
 Widget userAvatar(ApiClient api, Map user, {double radius = 20}) {
@@ -722,26 +742,360 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final TabController tabController;
   int unreadTotal = 0;
   int conversationsRefreshSignal = 0;
+  int friendsRefreshSignal = 0;
+  int requestsRefreshSignal = 0;
+  int pendingRequestCount = 0;
+  final Map<int, int> lastConversationMessageIds = <int, int>{};
+  final Map<int, String> friendDisplayNames = <int, String>{};
+  final Set<int> notifiedMessageIds = <int>{};
+  RealtimeClient? realtime;
+  StreamSubscription<Map<String, dynamic>>? realtimeSubscription;
+  StreamSubscription<Object>? realtimeErrorSubscription;
+  Timer? backgroundRefreshTimer;
+  bool backgroundRefreshing = false;
+  bool conversationBaselineReady = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     tabController = TabController(length: 5, vsync: this);
     tabController.addListener(() {
-      if (!tabController.indexIsChanging && tabController.index == 0) {
-        setState(() => conversationsRefreshSignal++);
+      if (tabController.indexIsChanging) {
+        return;
+      }
+      if (tabController.index == 0) {
+        unawaited(_syncConversations(notify: false));
+      } else if (tabController.index == 1) {
+        unawaited(_syncFriends());
+      } else if (tabController.index == 3) {
+        unawaited(_syncFriendRequests());
       }
     });
+    unawaited(_bootstrapBackgroundSync());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    backgroundRefreshTimer?.cancel();
+    realtimeSubscription?.cancel();
+    realtimeErrorSubscription?.cancel();
+    unawaited(realtime?.dispose() ?? Future<void>.value());
     tabController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_syncAll(notify: false));
+    }
+  }
+
+  Future<void> _bootstrapBackgroundSync() async {
+    await _syncAll(notify: false);
+    if (!mounted) {
+      return;
+    }
+    _connectRealtime();
+    backgroundRefreshTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => unawaited(_syncAll(notify: true)),
+    );
+  }
+
+  void _connectRealtime() {
+    realtime = RealtimeClient(widget.api);
+    realtimeSubscription = realtime!.events.listen(_handleRealtimeEvent);
+    realtimeErrorSubscription = realtime!.errors.listen((_) {
+      unawaited(_syncAll(notify: false));
+    });
+    realtime!.connect();
+  }
+
+  Future<void> _syncAll({required bool notify}) async {
+    if (backgroundRefreshing) {
+      return;
+    }
+    backgroundRefreshing = true;
+    try {
+      await _syncFriends();
+      await _syncFriendRequests();
+      await _syncConversations(notify: notify);
+    } finally {
+      backgroundRefreshing = false;
+    }
+  }
+
+  Future<void> _syncFriends() async {
+    try {
+      final items = await widget.api.friends();
+      final next =
+          items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+      await AppCache.saveFriends(widget.api.currentUserId, next);
+      friendDisplayNames
+        ..clear()
+        ..addEntries(next.map(
+          (friend) => MapEntry(friend['id'] as int, displayName(friend)),
+        ));
+      if (!mounted) {
+        return;
+      }
+      setState(() => friendsRefreshSignal++);
+    } catch (_) {
+      // Page-level refresh keeps the last cached state visible.
+    }
+  }
+
+  Future<void> _syncFriendRequests() async {
+    try {
+      final items = await widget.api.friendRequests();
+      final next =
+          items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+      await AppCache.saveFriendRequests(widget.api.currentUserId, next);
+      final nextPending = next.where(_isIncomingPendingRequest).length;
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        pendingRequestCount = nextPending;
+        requestsRefreshSignal++;
+      });
+    } catch (_) {
+      // Keep the existing badge and cached request list on transient failures.
+    }
+  }
+
+  bool _isIncomingPendingRequest(Map<String, dynamic> request) {
+    final toUser = request['to_user'];
+    final toUserId = toUser is Map ? intFromValue(toUser['id']) : null;
+    return request['status'] == 'pending' &&
+        toUserId == widget.api.currentUserId;
+  }
+
+  Future<void> _syncConversations({required bool notify}) async {
+    try {
+      final items = await widget.api.conversations();
+      final next =
+          items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+      _rememberConversationMemberNames(next);
+      await AppCache.saveConversations(widget.api.currentUserId, next);
+      _observeConversationMessages(next, notify: notify);
+      final nextUnreadTotal = await _calculateUnreadTotal(next);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        unreadTotal = nextUnreadTotal;
+        conversationsRefreshSignal++;
+      });
+    } catch (_) {
+      // The active page keeps showing its cached conversation list.
+    }
+  }
+
+  void _rememberConversationMemberNames(
+    List<Map<String, dynamic>> conversations,
+  ) {
+    for (final conversation in conversations) {
+      final members = conversation['members'];
+      if (members is! List) {
+        continue;
+      }
+      for (final member in members) {
+        if (member is! Map) {
+          continue;
+        }
+        final memberId = intFromValue(member['id']);
+        if (memberId == null || memberId == widget.api.currentUserId) {
+          continue;
+        }
+        friendDisplayNames.putIfAbsent(memberId, () => displayName(member));
+      }
+    }
+  }
+
+  void _observeConversationMessages(
+    List<Map<String, dynamic>> conversations, {
+    required bool notify,
+  }) {
+    for (final conversation in conversations) {
+      final conversationId = intFromValue(conversation['id']);
+      final last = conversation['last_message'];
+      if (conversationId == null || last is! Map) {
+        continue;
+      }
+      final message = Map<String, dynamic>.from(last);
+      final lastId = messageIdFrom(message);
+      if (lastId == null) {
+        continue;
+      }
+
+      final hadPrevious =
+          lastConversationMessageIds.containsKey(conversationId);
+      final previous = lastConversationMessageIds[conversationId];
+      final isNew =
+          hadPrevious ? lastId > (previous ?? 0) : conversationBaselineReady;
+      if (previous == null || lastId > previous) {
+        lastConversationMessageIds[conversationId] = lastId;
+      }
+
+      if (notify && isNew && _isIncomingMessage(message)) {
+        unawaited(_notifyIncomingMessage(message, conversation));
+      }
+    }
+    conversationBaselineReady = true;
+  }
+
+  bool _isIncomingMessage(Map<String, dynamic> message) {
+    return intFromValue(message['sender_id']) != widget.api.currentUserId &&
+        message['status'] != 'recalled' &&
+        message['message_type'] != 'recalled';
+  }
+
+  Future<int> _calculateUnreadTotal(
+    List<Map<String, dynamic>> conversations,
+  ) async {
+    final markers = await AppCache.loadReadMarkers(widget.api.currentUserId);
+    var total = 0;
+
+    for (final conversation in conversations) {
+      final conversationId = intFromValue(conversation['id']);
+      final last = conversation['last_message'];
+      if (conversationId == null || last is! Map) {
+        continue;
+      }
+      final lastMessage = Map<String, dynamic>.from(last);
+      final lastId = messageIdFrom(lastMessage);
+      final readId = markers[conversationId] ?? 0;
+      if (lastId == null ||
+          lastId <= readId ||
+          intFromValue(lastMessage['sender_id']) == widget.api.currentUserId) {
+        continue;
+      }
+
+      try {
+        final history = await widget.api.messages(conversationId);
+        final messages = history
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList();
+        await AppCache.saveMessages(
+          widget.api.currentUserId,
+          conversationId,
+          messages,
+        );
+        total += messages
+            .where((message) =>
+                intFromValue(message['sender_id']) !=
+                    widget.api.currentUserId &&
+                (messageIdFrom(message) ?? 0) > readId)
+            .length;
+      } catch (_) {
+        total += 1;
+      }
+    }
+    return total;
+  }
+
+  void _handleRealtimeEvent(Map<String, dynamic> event) {
+    if (event['type'] == 'message') {
+      final rawMessage = event['message'];
+      if (rawMessage is Map) {
+        final message = Map<String, dynamic>.from(rawMessage);
+        if (_isIncomingMessage(message)) {
+          unawaited(_notifyIncomingMessage(message));
+        }
+        unawaited(_cacheRealtimeMessage(message));
+      }
+      unawaited(_syncConversations(notify: false));
+      return;
+    }
+
+    if (event['type'] == 'message_recalled' ||
+        event['type'] == 'messages_read' ||
+        event['type'] == 'conversation_deleted') {
+      unawaited(_syncConversations(notify: false));
+      return;
+    }
+
+    if (event['type'] == 'friend_deleted') {
+      unawaited(_syncAll(notify: false));
+    }
+  }
+
+  Future<void> _cacheRealtimeMessage(Map<String, dynamic> message) async {
+    final conversationId = intFromValue(message['conversation_id']);
+    if (conversationId == null) {
+      return;
+    }
+    final messages = await AppCache.loadMessages(
+      widget.api.currentUserId,
+      conversationId,
+    );
+    final id = messageIdFrom(message);
+    final clientMessageId = message['client_message_id'];
+    var replaced = false;
+    for (var i = 0; i < messages.length; i++) {
+      final existing = messages[i];
+      if ((id != null && messageIdFrom(existing) == id) ||
+          (clientMessageId != null &&
+              existing['client_message_id'] == clientMessageId)) {
+        messages[i] = message;
+        replaced = true;
+        break;
+      }
+    }
+    if (!replaced) {
+      messages.add(message);
+    }
+    await AppCache.saveMessages(
+      widget.api.currentUserId,
+      conversationId,
+      messages,
+    );
+  }
+
+  Future<void> _notifyIncomingMessage(
+    Map<String, dynamic> message, [
+    Map<String, dynamic>? conversation,
+  ]) async {
+    final messageId = messageIdFrom(message);
+    if (messageId != null && !notifiedMessageIds.add(messageId)) {
+      return;
+    }
+    final senderId = intFromValue(message['sender_id']);
+    final title = _displayNameForSender(senderId, conversation);
+    final preview = compactNotificationText(messagePreview(message));
+    await WindowsNotifications.showBackgroundMessage(
+      title: title,
+      body: preview.isEmpty ? '收到一条新消息' : preview,
+    );
+  }
+
+  String _displayNameForSender(
+    int? senderId, [
+    Map<String, dynamic>? conversation,
+  ]) {
+    if (senderId != null) {
+      final cached = friendDisplayNames[senderId];
+      if (cached != null && cached.trim().isNotEmpty) {
+        return cached;
+      }
+    }
+    final members = conversation?['members'];
+    if (senderId != null && members is List) {
+      for (final member in members) {
+        if (member is Map && intFromValue(member['id']) == senderId) {
+          return displayName(member);
+        }
+      }
+    }
+    return 'Chat-now';
   }
 
   void _setUnreadTotal(int count) {
@@ -751,12 +1105,12 @@ class _HomePageState extends State<HomePage>
     setState(() => unreadTotal = count);
   }
 
-  Widget _chatIcon() {
+  Widget _badgedIcon(IconData icon, int count) {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        const Icon(Icons.forum),
-        if (unreadTotal > 0)
+        Icon(icon),
+        if (count > 0)
           Positioned(
             right: -10,
             top: -8,
@@ -767,7 +1121,7 @@ class _HomePageState extends State<HomePage>
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                unreadTotal > 99 ? '99+' : '$unreadTotal',
+                count > 99 ? '99+' : '$count',
                 style: const TextStyle(color: Colors.white, fontSize: 10),
               ),
             ),
@@ -785,10 +1139,12 @@ class _HomePageState extends State<HomePage>
           controller: tabController,
           isScrollable: true,
           tabs: [
-            Tab(icon: _chatIcon(), text: '聊天'),
+            Tab(icon: _badgedIcon(Icons.forum, unreadTotal), text: '聊天'),
             const Tab(icon: Icon(Icons.people), text: '好友'),
             const Tab(icon: Icon(Icons.search), text: '搜索'),
-            const Tab(icon: Icon(Icons.inbox), text: '申请'),
+            Tab(
+                icon: _badgedIcon(Icons.inbox, pendingRequestCount),
+                text: '申请'),
             const Tab(icon: Icon(Icons.person), text: '个人'),
           ],
         ),
@@ -801,9 +1157,16 @@ class _HomePageState extends State<HomePage>
             refreshSignal: conversationsRefreshSignal,
             onUnreadTotalChanged: _setUnreadTotal,
           ),
-          FriendsPage(api: widget.api),
+          FriendsPage(
+            api: widget.api,
+            refreshSignal: friendsRefreshSignal,
+          ),
           SearchPage(api: widget.api),
-          RequestsPage(api: widget.api),
+          RequestsPage(
+            api: widget.api,
+            refreshSignal: requestsRefreshSignal,
+            onChanged: () => unawaited(_syncAll(notify: false)),
+          ),
           ProfilePage(
             api: widget.api,
             me: widget.me,
@@ -856,7 +1219,7 @@ class _ConversationsPageState extends State<ConversationsPage> {
   void didUpdateWidget(covariant ConversationsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.refreshSignal != oldWidget.refreshSignal) {
-      unawaited(_reload(silent: true));
+      unawaited(_loadCached());
     }
   }
 
@@ -1085,9 +1448,14 @@ class _ConversationsPageState extends State<ConversationsPage> {
 }
 
 class FriendsPage extends StatefulWidget {
-  const FriendsPage({super.key, required this.api});
+  const FriendsPage({
+    super.key,
+    required this.api,
+    required this.refreshSignal,
+  });
 
   final ApiClient api;
+  final int refreshSignal;
 
   @override
   State<FriendsPage> createState() => _FriendsPageState();
@@ -1109,6 +1477,14 @@ class _FriendsPageState extends State<FriendsPage> {
       const Duration(seconds: 15),
       (_) => unawaited(_reload(silent: true)),
     );
+  }
+
+  @override
+  void didUpdateWidget(covariant FriendsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshSignal != oldWidget.refreshSignal) {
+      unawaited(_loadCached());
+    }
   }
 
   @override
@@ -1582,9 +1958,16 @@ class _SearchPageState extends State<SearchPage> {
 }
 
 class RequestsPage extends StatefulWidget {
-  const RequestsPage({super.key, required this.api});
+  const RequestsPage({
+    super.key,
+    required this.api,
+    required this.refreshSignal,
+    required this.onChanged,
+  });
 
   final ApiClient api;
+  final int refreshSignal;
+  final VoidCallback onChanged;
 
   @override
   State<RequestsPage> createState() => _RequestsPageState();
@@ -1601,6 +1984,7 @@ class _RequestsPageState extends State<RequestsPage> {
   @override
   void initState() {
     super.initState();
+    unawaited(_loadCached());
     unawaited(_reload());
     refreshTimer = Timer.periodic(
       const Duration(seconds: 15),
@@ -1609,9 +1993,30 @@ class _RequestsPageState extends State<RequestsPage> {
   }
 
   @override
+  void didUpdateWidget(covariant RequestsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshSignal != oldWidget.refreshSignal) {
+      unawaited(_loadCached());
+    }
+  }
+
+  @override
   void dispose() {
     refreshTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadCached() async {
+    final cached = await AppCache.loadFriendRequests(widget.api.currentUserId);
+    if (!mounted || cached.isEmpty) {
+      return;
+    }
+    setState(() {
+      requests
+        ..clear()
+        ..addAll(cached);
+      loading = false;
+    });
   }
 
   Future<void> _reload({bool silent = false}) async {
@@ -1626,13 +2031,16 @@ class _RequestsPageState extends State<RequestsPage> {
     }
     try {
       final items = await widget.api.friendRequests();
+      final next =
+          items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+      await AppCache.saveFriendRequests(widget.api.currentUserId, next);
       if (!mounted) {
         return;
       }
       setState(() {
         requests
           ..clear()
-          ..addAll(items.map((item) => Map<String, dynamic>.from(item as Map)));
+          ..addAll(next);
         loading = false;
         refreshing = false;
         error = null;
@@ -1690,6 +2098,7 @@ class _RequestsPageState extends State<RequestsPage> {
     } finally {
       if (mounted) {
         setState(() => busyRequestId = null);
+        widget.onChanged();
         unawaited(_reload(silent: true));
       }
     }
@@ -1722,6 +2131,7 @@ class _RequestsPageState extends State<RequestsPage> {
     } finally {
       if (mounted) {
         setState(() => busyRequestId = null);
+        widget.onChanged();
         unawaited(_reload(silent: true));
       }
     }

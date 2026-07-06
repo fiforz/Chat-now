@@ -318,6 +318,44 @@ void Win32Window::SetQuitOnClose(bool quit_on_close) {
   quit_on_close_ = quit_on_close;
 }
 
+bool Win32Window::IsForeground() const {
+  if (window_handle_ == nullptr || !IsWindowVisible(window_handle_) ||
+      IsIconic(window_handle_)) {
+    return false;
+  }
+  HWND foreground = GetForegroundWindow();
+  return foreground == window_handle_ || IsChild(window_handle_, foreground);
+}
+
+void Win32Window::ShowBackgroundNotification(const std::wstring& title,
+                                             const std::wstring& body) {
+  if (window_handle_ == nullptr || IsForeground()) {
+    return;
+  }
+
+  if (tray_icon_added_) {
+    tray_icon_data_.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_INFO;
+    StringCchCopyW(tray_icon_data_.szInfoTitle,
+                   ARRAYSIZE(tray_icon_data_.szInfoTitle), title.c_str());
+    StringCchCopyW(tray_icon_data_.szInfo, ARRAYSIZE(tray_icon_data_.szInfo),
+                   body.c_str());
+    tray_icon_data_.dwInfoFlags = NIIF_INFO;
+    Shell_NotifyIconW(NIM_MODIFY, &tray_icon_data_);
+  }
+
+  MessageBeep(MB_ICONINFORMATION);
+
+  if (IsWindowVisible(window_handle_)) {
+    FLASHWINFO flash_info = {};
+    flash_info.cbSize = sizeof(flash_info);
+    flash_info.hwnd = window_handle_;
+    flash_info.dwFlags = FLASHW_TRAY;
+    flash_info.uCount = 3;
+    flash_info.dwTimeout = 0;
+    FlashWindowEx(&flash_info);
+  }
+}
+
 bool Win32Window::OnCreate() {
   tray_icon_data_ = {};
   tray_icon_data_.cbSize = sizeof(NOTIFYICONDATAW);
